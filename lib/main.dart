@@ -1,12 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:quick_actions/quick_actions.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
-const model = 'qwen/qwen3.8-27b';
+import 'hd.dart';
 
 const red = Color(0xFFC8102E);
 const redDark = Color(0xFF7A0A1C);
@@ -129,6 +126,25 @@ class Login extends StatelessWidget {
       );
 }
 
+Widget banner(String title, String sub, IconData icon) => Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+          gradient: redGradient, borderRadius: BorderRadius.circular(24)),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title,
+                style: const TextStyle(
+                    color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(sub, style: const TextStyle(color: Colors.white70)),
+          ]),
+        ),
+        Icon(icon, color: Colors.white, size: 48),
+      ]),
+    );
+
 class Home extends StatefulWidget {
   const Home({super.key});
   @override
@@ -136,17 +152,18 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
-  String answer = 'Tekan "Scan Soal" untuk mulai.';
+  int tab = 0;
   bool busy = false;
+  String answer = '';
 
   @override
   void initState() {
     super.initState();
-    // pintasan: tekan lama ikon aplikasi
     const actions = QuickActions();
     actions.initialize((type) {
       if (type == 'scan') {
-        WidgetsBinding.instance.addPostFrameCallback((_) => scan(ImageSource.camera));
+        WidgetsBinding.instance
+            .addPostFrameCallback((_) => scan(ImageSource.camera));
       }
     });
     actions.setShortcutItems(const [
@@ -154,86 +171,93 @@ class _HomeState extends State<Home> {
     ]);
   }
 
-  Future<String> getKey() async =>
-      (await SharedPreferences.getInstance()).getString('key') ?? '';
-
-  Future<void> editKey() async {
-    final c = TextEditingController(text: await getKey());
-    if (!mounted) return;
-    await showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('API key Groq'),
-        content: TextField(controller: c, obscureText: true),
-        actions: [
-          TextButton(
-            onPressed: () async {
-              final p = await SharedPreferences.getInstance();
-              await p.setString('key', c.text.trim());
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> scan(ImageSource source) async {
     if (busy) return;
-    final key = await getKey();
-    if (key.isEmpty) return editKey();
-    setState(() => busy = true);
+    setState(() {
+      busy = true;
+      tab = 0;
+    });
     try {
-      final img = await ImagePicker()
-          .pickImage(source: source, maxWidth: 1280, maxHeight: 1280, imageQuality: 75);
+      final img = await ImagePicker().pickImage(
+          source: source, maxWidth: 1280, maxHeight: 1280, imageQuality: 75);
       if (img == null) return;
-      setState(() => answer = 'Sedang menjawab...');
+      setState(() => answer = '');
       final b64 = base64Encode(await img.readAsBytes());
-      final res = await http
-          .post(
-            Uri.parse('https://api.groq.com/openai/v1/chat/completions'),
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer $key',
-            },
-            body: jsonEncode({
-              'model': model,
-              'messages': [
-                {
-                  'role': 'user',
-                  'content': [
-                    {
-                      'type': 'text',
-                      'text':
-                          'Jawab semua soal di foto ini dalam bahasa Indonesia. Tulis jawabannya dulu, lalu penjelasan singkat. Kalau foto tidak jelas, bilang terus terang.'
-                    },
-                    {
-                      'type': 'image_url',
-                      'image_url': {
-                        'url': 'data:${img.mimeType ?? 'image/jpeg'};base64,$b64'
-                      }
-                    },
-                  ]
-                }
-              ]
-            }),
-          )
-          .timeout(const Duration(seconds: 90));
-      final data = jsonDecode(utf8.decode(res.bodyBytes));
-      if (res.statusCode != 200) {
-        throw data['error']?['message'] ?? 'HTTP ${res.statusCode}';
-      }
-      final raw = data['choices']?[0]?['message']?['content'] as String? ?? '';
-      // buang bagian "berpikir" kalau ikut terkirim
-      final text = raw.replaceAll(RegExp(r'<think>[\s\S]*?</think>'), '').trim();
-      setState(() => answer = text.isEmpty ? 'Tidak ada jawaban.' : text);
+      final res = await Supabase.instance.client.functions.invoke('jawab',
+          body: {'image': 'data:${img.mimeType ?? 'image/jpeg'};base64,$b64'});
+      answer = res.data['answer'] as String? ?? 'Tidak ada jawaban.';
+    } on FunctionException catch (e) {
+      final d = e.details;
+      answer = 'Gagal: ${d is Map ? d['error'] ?? d['message'] : d}';
     } catch (e) {
-      setState(() => answer = 'Gagal: $e');
+      answer = 'Gagal: $e';
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
+
+  Widget scanPage() => ListView(padding: const EdgeInsets.all(20), children: [
+        banner('Ada PR?', 'Foto soalnya, pahami jawabannya.',
+            Icons.auto_awesome_rounded),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(
+            child: FilledButton.icon(
+              onPressed: busy ? null : () => scan(ImageSource.camera),
+              icon: const Icon(Icons.camera_alt_rounded),
+              label: const Text('Kamera'),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: FilledButton.tonalIcon(
+              onPressed: busy ? null : () => scan(ImageSource.gallery),
+              icon: const Icon(Icons.photo_library_rounded),
+              label: const Text('Galeri'),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: card(),
+          child: busy
+              ? const Column(children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 12),
+                  Text('Lagi mikir...'),
+                ])
+              : SelectableText(
+                  answer.isEmpty ? 'Jawaban muncul di sini.' : answer,
+                  style:
+                      const TextStyle(fontSize: 16, height: 1.6, color: ink)),
+        ),
+      ]);
+
+  Widget menu(String title, String sub, IconData icon, List<Soal> soal) =>
+      Container(
+        margin: const EdgeInsets.only(top: 16),
+        decoration: card(),
+        child: ListTile(
+          contentPadding: const EdgeInsets.all(18),
+          leading: Icon(icon, color: red, size: 36),
+          title: Text(title,
+              style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
+          subtitle: Text(sub),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => Game(title: title, soal: soal))),
+        ),
+      );
+
+  Widget gamePage() => ListView(padding: const EdgeInsets.all(20), children: [
+        banner('Istirahat dulu', 'Asah otak sambil ketawa.',
+            Icons.sports_esports_rounded),
+        menu('Tebak Kata', 'Teka-teki agak ngeselin', Icons.psychology_rounded,
+            tebakKata),
+        menu('Tebak Gambar', 'Baca emojinya', Icons.emoji_emotions_rounded,
+            tebakGambar),
+      ]);
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -246,69 +270,134 @@ class _HomeState extends State<Home> {
                 style: TextStyle(fontWeight: FontWeight.w800, color: ink)),
           ]),
           actions: [
-            IconButton(onPressed: editKey, icon: const Icon(Icons.key_rounded)),
             IconButton(
                 onPressed: () => Supabase.instance.client.auth.signOut(),
                 icon: const Icon(Icons.logout_rounded)),
             const SizedBox(width: 8),
           ],
         ),
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-            child: Column(children: [
-              Expanded(
-                child: Container(
-                  width: double.infinity,
-                  decoration: card(),
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(children: [
-                    SizedBox(
-                      height: 3,
-                      child: busy ? const LinearProgressIndicator() : null,
-                    ),
-                    Expanded(
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 300),
-                        child: SingleChildScrollView(
-                          key: ValueKey(answer),
-                          padding: const EdgeInsets.all(22),
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: SelectableText(answer,
-                                style: const TextStyle(
-                                    fontSize: 16, height: 1.6, color: ink)),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ]),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: busy ? null : () => scan(ImageSource.camera),
-                    icon: const Icon(Icons.camera_alt_rounded),
-                    label: Text(busy ? 'Memproses...' : 'Scan Soal'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                IconButton.outlined(
-                  onPressed: busy ? null : () => scan(ImageSource.gallery),
-                  icon: const Icon(Icons.photo_library_rounded),
-                  style: IconButton.styleFrom(
-                    fixedSize: const Size(56, 56),
-                    foregroundColor: red,
-                    side: const BorderSide(color: Color(0xFFF0CDD2)),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18)),
-                  ),
-                ),
-              ]),
-            ]),
-          ),
+        body: IndexedStack(
+            index: tab, children: [scanPage(), gamePage(), const HdPage()]),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: tab,
+          onDestinationSelected: (i) => setState(() => tab = i),
+          destinations: const [
+            NavigationDestination(
+                icon: Icon(Icons.document_scanner_rounded), label: 'Scan'),
+            NavigationDestination(
+                icon: Icon(Icons.sports_esports_rounded), label: 'Game'),
+            NavigationDestination(icon: Icon(Icons.hd_rounded), label: 'HD'),
+          ],
         ),
       );
+}
+
+typedef Soal = (String, String);
+
+const tebakKata = <Soal>[
+  ('Punya gigi banyak tapi nggak pernah makan', 'sisir'),
+  ('Punya leher tapi nggak punya kepala', 'botol'),
+  ('Makin dipakai mengeringkan, dia makin basah', 'handuk'),
+  ('Punya jarum tapi nggak bisa menjahit', 'jam'),
+  ('Ayam apa yang paling luas?', 'ayam semesta'),
+  ('Diinjak-injak malah bikin kamu maju', 'pedal'),
+];
+
+const tebakGambar = <Soal>[
+  ('🏠 🤒', 'rumah sakit'),
+  ('📚 🐛', 'kutu buku'),
+  ('🐐 ⚫', 'kambing hitam'),
+  ('🦶 5️⃣', 'kaki lima'),
+  ('🐴 🌊', 'kuda laut'),
+  ('🌸 ☀️', 'bunga matahari'),
+];
+
+class Game extends StatefulWidget {
+  const Game({super.key, required this.title, required this.soal});
+  final String title;
+  final List<Soal> soal;
+  @override
+  State<Game> createState() => _GameState();
+}
+
+class _GameState extends State<Game> {
+  late List<Soal> soal = [...widget.soal]..shuffle();
+  final input = TextEditingController();
+  int i = 0, skor = 0;
+  String info = '';
+
+  String bersih(String s) => s.toLowerCase().replaceAll(RegExp('[^a-z]'), '');
+
+  void next() => setState(() {
+        i++;
+        info = '';
+        input.clear();
+      });
+
+  void cek() {
+    if (bersih(input.text) == bersih(soal[i].$2)) {
+      skor += 10;
+      next();
+    } else {
+      setState(() => info = 'Salah! Coba lagi 😜');
+    }
+  }
+
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selesai = i >= soal.length;
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.title)),
+      body: ListView(padding: const EdgeInsets.all(20), children: [
+        banner(
+            'Skor $skor',
+            selesai ? 'Selesai!' : 'Soal ${i + 1} dari ${soal.length}',
+            Icons.emoji_events_rounded),
+        const SizedBox(height: 16),
+        if (selesai)
+          FilledButton(
+              onPressed: () => setState(() {
+                    soal.shuffle();
+                    i = 0;
+                    skor = 0;
+                  }),
+              child: const Text('Main lagi'))
+        else ...[
+          Container(
+            padding: const EdgeInsets.all(28),
+            decoration: card(),
+            child: Text(soal[i].$1,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 24, fontWeight: FontWeight.w700, color: ink)),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: input,
+            onSubmitted: (_) => cek(),
+            decoration: InputDecoration(
+              hintText: 'Jawaban (${bersih(soal[i].$2).length} huruf)',
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(info, textAlign: TextAlign.center),
+          const SizedBox(height: 8),
+          FilledButton(onPressed: cek, child: const Text('Jawab')),
+          TextButton(
+              onPressed: () => setState(
+                  () => info = 'Huruf depan: ${soal[i].$2[0].toUpperCase()}'),
+              child: const Text('Minta bantuan')),
+          TextButton(onPressed: next, child: const Text('Lewati')),
+        ],
+      ]),
+    );
+  }
 }
