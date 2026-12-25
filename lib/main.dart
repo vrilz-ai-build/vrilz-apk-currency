@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:quick_actions/quick_actions.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'chat.dart';
 import 'hd.dart';
 
 const red = Color(0xFFC8102E);
@@ -73,7 +74,7 @@ class AuthGate extends StatelessWidget {
         builder: (context, _) =>
             Supabase.instance.client.auth.currentSession == null
                 ? const Login()
-                : const Home(),
+                : const Shell(),
       );
 }
 
@@ -306,6 +307,7 @@ class _HomeState extends State<Home> {
                 onTap: () => buka(context, f.$4),
               ),
             ),
+          const SizedBox(height: 110),
         ]),
       );
 }
