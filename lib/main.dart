@@ -37,15 +37,15 @@ Widget logo(double size) => Container(
           color: Colors.white, size: size * 0.5),
     );
 
-// ISI DUA INI dari Supabase > Project Settings > API
-const supabaseUrl = 'https://GANTI.supabase.co';
-const supabaseAnonKey = 'GANTI_ANON_KEY';
+// diisi otomatis dari GitHub Secrets saat build
+const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+const supabaseAnonKey = String.fromEnvironment('SUPABASE_KEY');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
   runApp(MaterialApp(
-      title: 'Scan Soal',
+      title: 'VrilzzSert',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -108,7 +108,7 @@ class Login extends StatelessWidget {
                 const Spacer(),
                 Center(child: logo(96)),
                 const SizedBox(height: 28),
-                const Text('Scan Soal',
+                const Text('VrilzzSert',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                         fontSize: 34, fontWeight: FontWeight.w800, color: ink)),
@@ -242,7 +242,7 @@ class _HomeState extends State<Home> {
           title: Row(children: [
             logo(36),
             const SizedBox(width: 12),
-            const Text('Scan Soal',
+            const Text('VrilzzSert',
                 style: TextStyle(fontWeight: FontWeight.w800, color: ink)),
           ]),
           actions: [
