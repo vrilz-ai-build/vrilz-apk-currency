@@ -1,0 +1,48 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable }
+      - run: flutter create --platforms=android --project-name scan_soal .
+      - name: Izin internet
+        run: sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+      - name: Link balik setelah login Google
+        run: |
+          sed -i 's|</activity>|<meta-data android:name="flutter_deeplinking_enabled" android:value="false"/><intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="scansoal" android:host="login"/></intent-filter></activity>|' android/app/src/main/AndroidManifest.xml
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scan-soal-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable }
+      - run: flutter create --platforms=ios --project-name scan_soal .
+      - name: Izin kamera dan galeri
+        run: |
+          plutil -insert NSCameraUsageDescription -string "Untuk memfoto soal" ios/Runner/Info.plist
+          plutil -insert NSPhotoLibraryUsageDescription -string "Untuk memilih foto soal" ios/Runner/Info.plist
+      - name: Link balik setelah login Google
+        run: |
+          plutil -insert CFBundleURLTypes -json '[{"CFBundleURLSchemes":["scansoal"]}]' ios/Runner/Info.plist
+          plutil -replace FlutterDeepLinkingEnabled -bool NO ios/Runner/Info.plist
+      - run: flutter build ios --release --no-codesign
+      - name: Bungkus jadi IPA (belum ditandatangani)
+        run: |
+          mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qr scan_soal.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scan-soal-ipa
+          path: scan_soal.ipa
