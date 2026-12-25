@@ -17,7 +17,7 @@ jobs:
       - name: Link balik setelah login Google
         run: |
           sed -i 's|</activity>|<meta-data android:name="flutter_deeplinking_enabled" android:value="false"/><intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="scansoal" android:host="login"/></intent-filter></activity>|' android/app/src/main/AndroidManifest.xml
-      - run: flutter build apk --release
+      - run: flutter build apk --release --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} --dart-define=SUPABASE_KEY=${{ secrets.SUPABASE_KEY }}
       - uses: actions/upload-artifact@v4
         with:
           name: VrilzzSert-apk
@@ -40,7 +40,7 @@ jobs:
         run: |
           plutil -insert CFBundleURLTypes -json '[{"CFBundleURLSchemes":["scansoal"]}]' ios/Runner/Info.plist
           plutil -replace FlutterDeepLinkingEnabled -bool NO ios/Runner/Info.plist
-      - run: flutter build ios --release --no-codesign
+      - run: flutter build ios --release --no-codesign --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} --dart-define=SUPABASE_KEY=${{ secrets.SUPABASE_KEY }}
       - name: Bungkus jadi IPA (belum ditandatangani)
         run: |
           mkdir Payload
