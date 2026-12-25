@@ -10,6 +10,8 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { channel: stable }
       - run: flutter create --platforms=android --project-name scan_soal .
+      - name: Nama aplikasi
+        run: sed -i 's|android:label="[^"]*"|android:label="VrilzzSert"|' android/app/src/main/AndroidManifest.xml
       - name: Izin internet
         run: sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
       - name: Link balik setelah login Google
@@ -18,7 +20,7 @@ jobs:
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
-          name: scan-soal-apk
+          name: VrilzzSert-apk
           path: build/app/outputs/flutter-apk/app-release.apk
 
   ios:
@@ -28,6 +30,8 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { channel: stable }
       - run: flutter create --platforms=ios --project-name scan_soal .
+      - name: Nama aplikasi
+        run: plutil -replace CFBundleDisplayName -string "VrilzzSert" ios/Runner/Info.plist
       - name: Izin kamera dan galeri
         run: |
           plutil -insert NSCameraUsageDescription -string "Untuk memfoto soal" ios/Runner/Info.plist
@@ -41,8 +45,8 @@ jobs:
         run: |
           mkdir Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
-          zip -qr scan_soal.ipa Payload
+          zip -qr VrilzzSert.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: scan-soal-ipa
-          path: scan_soal.ipa
+          name: VrilzzSert-ipa
+          path: VrilzzSert.ipa
