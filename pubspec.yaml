@@ -12,5 +12,7 @@ dependencies:
   shared_preferences: ^2.3.0
   quick_actions: ^1.0.8
   supabase_flutter: ^2.8.0
+  ffmpeg_kit_flutter_new_min_gpl: ^2.6.3
+  gal: ^2.3.0
 flutter:
   uses-material-design: true
