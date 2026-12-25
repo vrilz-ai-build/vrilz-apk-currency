@@ -145,6 +145,12 @@ Widget banner(String title, String sub, IconData icon) => Container(
       ]),
     );
 
+void buka(BuildContext context, Widget page) =>
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+
+Widget halaman(String title, Widget body) =>
+    Scaffold(appBar: AppBar(title: Text(title)), body: SafeArea(child: body));
+
 class Home extends StatefulWidget {
   const Home({super.key});
   @override
@@ -152,9 +158,10 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
-  int tab = 0;
-  bool busy = false;
-  String answer = '';
+  final user = Supabase.instance.client.auth.currentUser;
+  String get nama => user?.userMetadata?['full_name'] as String? ?? 'Pengguna';
+  String get email => user?.email ?? '';
+  String? get foto => user?.userMetadata?['avatar_url'] as String?;
 
   @override
   void initState() {
@@ -162,8 +169,9 @@ class _HomeState extends State<Home> {
     const actions = QuickActions();
     actions.initialize((type) {
       if (type == 'scan') {
-        WidgetsBinding.instance
-            .addPostFrameCallback((_) => scan(ImageSource.camera));
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) buka(context, const ScanPage(langsung: true));
+        });
       }
     });
     actions.setShortcutItems(const [
@@ -171,16 +179,161 @@ class _HomeState extends State<Home> {
     ]);
   }
 
+  Widget avatar(double r) => CircleAvatar(
+        radius: r,
+        backgroundColor: Colors.white,
+        foregroundImage: foto == null ? null : NetworkImage(foto!),
+        child: Icon(Icons.person_rounded, color: red, size: r),
+      );
+
+  List<(String, String, IconData, Widget)> get fitur => [
+        ('Scan Soal', 'Foto, langsung dijawab', Icons.document_scanner_rounded,
+            const ScanPage()),
+        ('Tebak Kata', 'Teka-teki ngeselin', Icons.psychology_rounded,
+            const Game(title: 'Tebak Kata', soal: tebakKata)),
+        ('Tebak Gambar', 'Baca emojinya', Icons.emoji_emotions_rounded,
+            const Game(title: 'Tebak Gambar', soal: tebakGambar)),
+        ('HD-in', 'Foto dan video', Icons.hd_rounded,
+            halaman('HD-in', const HdPage())),
+      ];
+
+  Widget menuSamping(BuildContext context) => Drawer(
+        child: ListView(padding: EdgeInsets.zero, children: [
+          UserAccountsDrawerHeader(
+            decoration: const BoxDecoration(gradient: redGradient),
+            currentAccountPicture: avatar(36),
+            accountName: Text(nama),
+            accountEmail: Text(email),
+          ),
+          for (final f in fitur)
+            ListTile(
+              leading: Icon(f.$3, color: red),
+              title: Text(f.$1),
+              onTap: () {
+                Navigator.pop(context);
+                buka(context, f.$4);
+              },
+            ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.logout_rounded),
+            title: const Text('Keluar'),
+            onTap: () => Supabase.instance.client.auth.signOut(),
+          ),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: const Color(0xFFFAF5F6),
+        drawer: menuSamping(context),
+        body: ListView(padding: EdgeInsets.zero, children: [
+          Container(
+            padding: EdgeInsets.fromLTRB(
+                8, MediaQuery.paddingOf(context).top + 8, 20, 32),
+            decoration: const BoxDecoration(
+              gradient: redGradient,
+              borderRadius:
+                  BorderRadius.vertical(bottom: Radius.circular(36)),
+            ),
+            child: Column(children: [
+              Row(children: [
+                Builder(
+                  builder: (c) => IconButton(
+                    onPressed: () => Scaffold.of(c).openDrawer(),
+                    icon: const Icon(Icons.more_vert_rounded,
+                        color: Colors.white),
+                  ),
+                ),
+                const Text('VrilzzSert',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800)),
+              ]),
+              const SizedBox(height: 20),
+              Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: Row(children: [
+                  avatar(32),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Halo, $nama',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700)),
+                          Text(email,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white70)),
+                        ]),
+                  ),
+                ]),
+              ),
+            ]),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 24, 20, 12),
+            child: Text('Mau ngapain hari ini?',
+                style: TextStyle(
+                    fontSize: 18, fontWeight: FontWeight.w800, color: ink)),
+          ),
+          for (final f in fitur)
+            Container(
+              margin: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+              decoration: card(),
+              child: ListTile(
+                contentPadding: const EdgeInsets.all(16),
+                leading: Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                      gradient: redGradient,
+                      borderRadius: BorderRadius.circular(16)),
+                  child: Icon(f.$3, color: Colors.white),
+                ),
+                title: Text(f.$1,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, color: ink)),
+                subtitle: Text(f.$2),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => buka(context, f.$4),
+              ),
+            ),
+        ]),
+      );
+}
+
+class ScanPage extends StatefulWidget {
+  const ScanPage({super.key, this.langsung = false});
+  final bool langsung;
+  @override
+  State<ScanPage> createState() => _ScanPageState();
+}
+
+class _ScanPageState extends State<ScanPage> {
+  bool busy = false;
+  String answer = '';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.langsung) scan(ImageSource.camera);
+  }
+
   Future<void> scan(ImageSource source) async {
     if (busy) return;
-    setState(() {
-      busy = true;
-      tab = 0;
-    });
+    setState(() => busy = true);
     try {
       final img = await ImagePicker().pickImage(
           source: source, maxWidth: 1280, maxHeight: 1280, imageQuality: 75);
-      if (img == null) return;
+      if (img == null || !mounted) return;
       setState(() => answer = '');
       final b64 = base64Encode(await img.readAsBytes());
       final res = await Supabase.instance.client.functions.invoke('jawab',
@@ -196,7 +349,7 @@ class _HomeState extends State<Home> {
     }
   }
 
-  Widget scanPage() => ListView(padding: const EdgeInsets.all(20), children: [
+  Widget isi() => ListView(padding: const EdgeInsets.all(20), children: [
         banner('Ada PR?', 'Foto soalnya, pahami jawabannya.',
             Icons.auto_awesome_rounded),
         const SizedBox(height: 16),
@@ -234,62 +387,8 @@ class _HomeState extends State<Home> {
         ),
       ]);
 
-  Widget menu(String title, String sub, IconData icon, List<Soal> soal) =>
-      Container(
-        margin: const EdgeInsets.only(top: 16),
-        decoration: card(),
-        child: ListTile(
-          contentPadding: const EdgeInsets.all(18),
-          leading: Icon(icon, color: red, size: 36),
-          title: Text(title,
-              style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
-          subtitle: Text(sub),
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => Game(title: title, soal: soal))),
-        ),
-      );
-
-  Widget gamePage() => ListView(padding: const EdgeInsets.all(20), children: [
-        banner('Istirahat dulu', 'Asah otak sambil ketawa.',
-            Icons.sports_esports_rounded),
-        menu('Tebak Kata', 'Teka-teki agak ngeselin', Icons.psychology_rounded,
-            tebakKata),
-        menu('Tebak Gambar', 'Baca emojinya', Icons.emoji_emotions_rounded,
-            tebakGambar),
-      ]);
-
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          titleSpacing: 20,
-          title: Row(children: [
-            logo(36),
-            const SizedBox(width: 12),
-            const Text('VrilzzSert',
-                style: TextStyle(fontWeight: FontWeight.w800, color: ink)),
-          ]),
-          actions: [
-            IconButton(
-                onPressed: () => Supabase.instance.client.auth.signOut(),
-                icon: const Icon(Icons.logout_rounded)),
-            const SizedBox(width: 8),
-          ],
-        ),
-        body: IndexedStack(
-            index: tab, children: [scanPage(), gamePage(), const HdPage()]),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: tab,
-          onDestinationSelected: (i) => setState(() => tab = i),
-          destinations: const [
-            NavigationDestination(
-                icon: Icon(Icons.document_scanner_rounded), label: 'Scan'),
-            NavigationDestination(
-                icon: Icon(Icons.sports_esports_rounded), label: 'Game'),
-            NavigationDestination(icon: Icon(Icons.hd_rounded), label: 'HD'),
-          ],
-        ),
-      );
+  Widget build(BuildContext context) => halaman('Scan Soal', isi());
 }
 
 typedef Soal = (String, String);
