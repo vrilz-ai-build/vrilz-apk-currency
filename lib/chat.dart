@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'bahasa.dart';
+import 'developer.dart';
 import 'foto.dart';
 import 'balas.dart';
 import 'belum.dart';
@@ -329,6 +330,7 @@ class _ChatPageState extends State<ChatPage> implements Segar {
     try {
       final n = await nomorSaya();
       final k = await db.from('kontak').select();
+      await muatDeveloper();
       final pilihan = (await SharedPreferences.getInstance()).getString('nomor_aktif');
       if (!mounted) return;
       setState(() {
@@ -720,9 +722,22 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                               (n) => sematan.contains(n) == disemat))
                           ListTile(
                             leading: fotoBulat(fotoNomor[n], 26),
-                            title: Text(kontak[n] ?? n,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w700)),
+                            title: Row(children: [
+                              Flexible(
+                                  child: Text(kontak[n] ?? n,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w700))),
+                              if (nomorDev.contains(n))
+                                GestureDetector(
+                                    onTap: () => profilDeveloper(context,
+                                        nama: kontak[n] ?? n,
+                                        foto: fotoBulat(fotoNomor[n], 44)),
+                                    child: const Padding(
+                                        padding: EdgeInsets.only(left: 4),
+                                        child: centangDev)),
+                            ]),
                             subtitle: Text(terakhir[n] ?? '',
                                 maxLines: 1, overflow: TextOverflow.ellipsis),
                             trailing:
@@ -1247,6 +1262,11 @@ class _RoomState extends State<Room> {
         extendBodyBehindAppBar: true,
         appBar: headerKaca(context,
             foto: fotoBulat(widget.foto, 18), nama: widget.nama,
+            centang: nomorDev.contains(widget.dia),
+            onTap: nomorDev.contains(widget.dia)
+                ? () => profilDeveloper(context,
+                    nama: widget.nama, foto: fotoBulat(widget.foto, 44))
+                : null,
             aksi: [
               IconButton(
                   onPressed: () => menuWallpaper(context, kunciPribadi(widget.saya, widget.dia)),
@@ -1713,11 +1733,20 @@ class _PengaturanState extends State<Pengaturan> implements Segar {
             ),
           ),
           const SizedBox(height: 8),
-          Center(
-              child: TextButton(
-                  onPressed: gantiNama,
-                  child: Text(profil?['nama'] as String? ?? '...',
-                      style: const TextStyle(fontWeight: FontWeight.w700, color: ink)))),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Flexible(
+                child: TextButton(
+                    onPressed: gantiNama,
+                    child: Text(profil?['nama'] as String? ?? '...',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700, color: ink)))),
+            if (nomor.any(nomorDev.contains))
+              IconButton(
+                  onPressed: () => profilDeveloper(context,
+                      nama: profil?['nama'] as String? ?? 'Developer',
+                      foto: fotoBulat(profil?['foto'] as String?, 44)),
+                  icon: centangDev),
+          ]),
           CupertinoListSection.insetGrouped(
               backgroundColor: Colors.transparent,
               decoration: hiasanKaca(20),
