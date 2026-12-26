@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'bahasa.dart';
+import 'foto.dart';
 import 'balas.dart';
 import 'belum.dart';
 import 'wallpaper.dart';
@@ -55,16 +56,23 @@ Widget fotoBulat(String? path, [double r = 20]) => CircleAvatar(
 
 Future<String?> unggah(String bucket, XFile file) async {
   final uid = db.auth.currentUser!.id;
-  final path = '$uid/${DateTime.now().millisecondsSinceEpoch}.jpg';
-  await db.storage.from(bucket).uploadBinary(path, await file.readAsBytes(),
-      fileOptions: FileOptions(contentType: file.mimeType ?? 'image/jpeg', upsert: true));
+  final (isi, akhiran, tipe, video) = await siapkanFoto(file);
+  final path = '$uid/${DateTime.now().millisecondsSinceEpoch}.$akhiran';
+  await db.storage.from(bucket).uploadBinary(path, isi,
+      fileOptions: FileOptions(contentType: tipe, upsert: true));
+  // Video foto live disimpan di sebelah fotonya: nama sama, akhiran .mp4.
+  if (video != null) {
+    await db.storage.from(bucket).uploadBinary(
+        path.replaceFirst(RegExp(r'jpg$'), 'mp4'), video,
+        fileOptions:
+            const FileOptions(contentType: 'video/mp4', upsert: true));
+  }
   return path;
 }
 
 Future<XFile?> pilihFoto(BuildContext context) async {
   if (Platform.isWindows) {
-    return ImagePicker().pickImage(
-        source: ImageSource.gallery, imageQuality: 80, maxWidth: 1440);
+    return ImagePicker().pickImage(source: ImageSource.gallery);
   }
   // Popup hanya mengembalikan pilihan sumber; foto diambil setelah popup tertutup.
   final sumber = await showCupertinoModalPopup<ImageSource>(
@@ -83,7 +91,7 @@ Future<XFile?> pilihFoto(BuildContext context) async {
           ));
   if (sumber == null) return null;
   return ImagePicker()
-      .pickImage(source: sumber, imageQuality: 80, maxWidth: 1440);
+      .pickImage(source: sumber);
 }
 
 /// Halaman tab yang memuat ulang datanya diam-diam saat dibuka lagi.
@@ -835,13 +843,29 @@ class _FotoChatState extends State<FotoChat> {
                                 backgroundColor: Colors.black,
                                 foregroundColor: Colors.white),
                             body: Center(
-                                child: InteractiveViewer(
-                                    child: Image.network(snap.data!))),
+                                child: widget.path.endsWith('.live.jpg')
+                                    ? FotoLive(
+                                        foto: snap.data!,
+                                        video: db.storage
+                                            .from('chat')
+                                            .createSignedUrl(
+                                                widget.path.replaceFirst(
+                                                    RegExp(r'jpg$'), 'mp4'),
+                                                86400))
+                                    : InteractiveViewer(
+                                        child: Image.network(snap.data!))),
                           ))),
-              child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: Image.network(snap.data!,
-                      fit: BoxFit.cover, gaplessPlayback: true)),
+              child: Stack(fit: StackFit.expand, children: [
+                ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.network(snap.data!,
+                        fit: BoxFit.cover, gaplessPlayback: true)),
+                if (widget.path.endsWith('.live.jpg'))
+                  const Positioned(
+                      top: 6,
+                      left: 6,
+                      child: Icon(Icons.motion_photos_on, color: Colors.white)),
+              ]),
             );
           },
         ),
