@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'bahasa.dart';
 import 'chat.dart';
 import 'main.dart';
+import 'privasi.dart';
 
 // Pesan suara. Rekaman disimpan sebagai AAC (m4a) mono 44,1 kHz 96 kbps dengan
 // peredam bising dan gema, lalu diunggah ke bucket privat "chat" seperti foto,
@@ -287,6 +288,8 @@ class _PemutarSuaraState extends State<PemutarSuara> {
     final uid = widget.path.split('/').first;
     return _foto.putIfAbsent(uid, () async {
       try {
+        final khusus = (await fotoKhusus())[uid];
+        if (khusus != null) return khusus;
         final r = await db
             .from('profil')
             .select('foto')
