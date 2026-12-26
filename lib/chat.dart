@@ -858,8 +858,15 @@ class _FotoChatState extends State<FotoChat> {
               child: Stack(fit: StackFit.expand, children: [
                 ClipRRect(
                     borderRadius: BorderRadius.circular(14),
-                    child: Image.network(snap.data!,
-                        fit: BoxFit.cover, gaplessPlayback: true)),
+                    child: widget.path.endsWith('.gif')
+                        ? GambarDiam(snap.data!)
+                        : Image.network(snap.data!,
+                            fit: BoxFit.cover, gaplessPlayback: true)),
+                if (widget.path.endsWith('.gif'))
+                  const Positioned(
+                      top: 6,
+                      left: 6,
+                      child: Icon(Icons.gif_box, color: Colors.white)),
                 if (widget.path.endsWith('.live.jpg'))
                   const Positioned(
                       top: 6,
