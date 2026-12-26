@@ -254,12 +254,14 @@ PreferredSizeWidget headerKaca(BuildContext context,
       ),
     );
 
-/// Kolom kirim pesan bergaya liquid glass.
+/// Kolom kirim pesan bergaya liquid glass. Saat kolom kosong, tombol kanan
+/// berupa mikrofon (tahan untuk merekam); saat ada teks, berubah jadi kirim.
 Widget inputKaca(
         {required TextEditingController teks,
         required FocusNode fokus,
         required String petunjuk,
         required Widget kamera,
+        required Widget mikrofon,
         required VoidCallback kirim}) =>
     Padding(
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
@@ -279,13 +281,18 @@ Widget inputKaca(
           ),
         ),
         const SizedBox(width: 8),
-        kacaCair(
-            child: SizedBox(
-                width: 48,
-                height: 48,
-                child: IconButton(
-                    onPressed: kirim,
-                    icon: const Icon(CupertinoIcons.arrow_up,
-                        color: _merah)))),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: teks,
+          builder: (_, nilai, __) => kacaCair(
+              child: nilai.text.trim().isEmpty
+                  ? mikrofon
+                  : SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: IconButton(
+                          onPressed: kirim,
+                          icon: const Icon(CupertinoIcons.arrow_up,
+                              color: _merah)))),
+        ),
       ]),
     );
