@@ -821,7 +821,9 @@ class _RoomAiState extends State<RoomAi> {
         source: Platform.isWindows ? ImageSource.gallery : sumber, maxWidth: 1024, maxHeight: 1024, imageQuality: 70);
     if (f == null) return;
     final bytes = await f.readAsBytes();
-    if (mounted) setState(() => foto = bytes);
+    if (!mounted) return;
+    foto = bytes;
+    await kirim(); // langsung terkirim, teks yang sudah diketik ikut jadi caption
   }
 
   Future<void> kirim() async {
@@ -905,6 +907,9 @@ class _RoomAiState extends State<RoomAi> {
                                 ClipRRect(
                                     borderRadius: BorderRadius.circular(12),
                                     child: Image.memory(base64Decode(p['foto']),
+                                        width: 220,
+                                        height: 220,
+                                        fit: BoxFit.cover,
                                         gaplessPlayback: true)),
                               if (isi.isNotEmpty)
                                 Text(isi,
@@ -915,24 +920,17 @@ class _RoomAiState extends State<RoomAi> {
                     );
                   }),
             ),
-            if (foto != null)
-              ListTile(
-                leading: Image.memory(foto!, width: 48, fit: BoxFit.cover),
-                trailing: IconButton(
-                    onPressed: () => setState(() => foto = null),
-                    icon: const Icon(Icons.close)),
-              ),
             Padding(
               padding: const EdgeInsets.all(10),
               child: Row(children: [
-                IconButton(
-                    onPressed: busy ? null : ambilFoto,
-                    icon: const Icon(CupertinoIcons.photo, color: red)),
                 Expanded(
                     child: CupertinoTextField(
                         controller: teks,
                         placeholder: tr('Tanya apa saja...'),
                         padding: const EdgeInsets.all(14),
+                        suffix: IconButton(
+                            onPressed: busy ? null : ambilFoto,
+                            icon: const Icon(CupertinoIcons.camera, color: red)),
                         onSubmitted: (_) => kirim())),
                 IconButton.filled(
                     onPressed: busy ? null : kirim,
