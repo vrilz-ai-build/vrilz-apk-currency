@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -233,8 +234,10 @@ const _merah = Color(0xFFC8102E);
 /// Kaca cair buram. Pakai .grouped supaya semua kaca di satu BackdropGroup
 /// berbagi satu kali pengambilan latar, jauh lebih ringan daripada satu-satu.
 Widget kacaCair(
-        {required Widget child, double r = 30, bool bening = false}) =>
-    DecoratedBox(
+        {required Widget child, double r = 30, bool bening = false}) {
+  // Di PC blur-nya tidak terlihat, jadi kacanya dibuat lebih pekat.
+  if (Platform.isWindows) bening = false;
+  return DecoratedBox(
       decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(r),
           boxShadow: const [
@@ -267,6 +270,7 @@ Widget kacaCair(
         ),
       ),
     );
+}
 
 /// Shader buram bertahap untuk bagian atas chat. Di HP yang tidak mendukung
 /// shader, bagian atas cukup memudar dengan gradasi.
