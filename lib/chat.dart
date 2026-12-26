@@ -49,8 +49,7 @@ String? urlFoto(String? path, String bucket) =>
 
 void pesanError(BuildContext c, Object e) {
   if (!c.mounted) return;
-  ScaffoldMessenger.of(c).showSnackBar(SnackBar(
-      content: Text(e is PostgrestException ? e.message : 'Gagal: $e')));
+  ScaffoldMessenger.of(c).showSnackBar(notifKaca(e is PostgrestException ? e.message : 'Gagal: $e'));
 }
 
 /// Jam kirim kecil di bawah pesan, misalnya 19.10.
@@ -466,10 +465,9 @@ class _ChatPageState extends State<ChatPage> implements Segar {
     });
     await (await muatCatatan()).setStringList('favorit', favorit.toList());
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(tr(favorit.contains(kunci)
+      ScaffoldMessenger.of(context).showSnackBar(notifKaca(tr(favorit.contains(kunci)
               ? 'Ditambahkan ke favorit'
-              : 'Dihapus dari favorit'))));
+              : 'Dihapus dari favorit')));
     }
   }
 
@@ -487,7 +485,7 @@ class _ChatPageState extends State<ChatPage> implements Segar {
           .insert({'foto': path, 'user_id': db.auth.currentUser!.id});
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(tr('Story dibagikan'))));
+            .showSnackBar(notifKaca(tr('Story dibagikan')));
       }
     } catch (e) {
       if (mounted) pesanError(context, e);
@@ -796,7 +794,7 @@ class _StatusPageState extends State<StatusPage> implements Segar {
       await muat();
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(tr('Story dibagikan'))));
+            .showSnackBar(notifKaca(tr('Story dibagikan')));
       }
     } catch (e) {
       if (mounted) pesanError(context, e);
@@ -1608,7 +1606,7 @@ class _PengaturanState extends State<Pengaturan> implements Segar {
     final foto = await pilihFoto(context);
     if (foto == null || !mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(tr('Mengirim...'))));
+        .showSnackBar(notifKaca(tr('Mengirim...')));
     try {
       final path = await unggah('avatars', foto)
           .timeout(const Duration(seconds: 60));
@@ -1622,7 +1620,7 @@ class _PengaturanState extends State<Pengaturan> implements Segar {
       if (!mounted) return;
       setState(() => profil = baru);
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Foto profil diganti'))));
+          notifKaca(tr('Foto profil diganti')));
     } catch (e) {
       if (mounted) pesanError(context, e);
     }
