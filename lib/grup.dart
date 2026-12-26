@@ -126,15 +126,21 @@ class _RoomGrupState extends State<RoomGrup> {
       .order('id', ascending: false)
       .limit(200);
   Map<String, String> nama = {};
+  Map<String, String?> foto = {};
 
   @override
   void initState() {
     super.initState();
-    db.from('profil').select('user_id,nama').then((r) {
+    db.from('profil').select('user_id,nama,foto').then((r) {
       if (mounted) {
-        setState(() => nama = {
-              for (final p in r) p['user_id'] as String: p['nama'] as String
-            });
+        setState(() {
+          nama = {
+            for (final p in r) p['user_id'] as String: p['nama'] as String
+          };
+          foto = {
+            for (final p in r) p['user_id'] as String: p['foto'] as String?
+          };
+        });
       }
     });
   }
@@ -227,6 +233,7 @@ class _RoomGrupState extends State<RoomGrup> {
                                   color: aku ? red : Colors.white,
                                   borderRadius: BorderRadius.circular(20)),
                               child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                if (!aku) fotoBulat(foto[p['user_id']], 12),
                                 Text(
                                   aku
                                       ? p['isi']
