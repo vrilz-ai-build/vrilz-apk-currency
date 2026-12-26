@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'bahasa.dart';
 import 'balas.dart';
 import 'belum.dart';
@@ -45,11 +46,50 @@ Future<List<String>?> _isian(
   return ok == true ? [for (final e in c) e.text.trim()] : null;
 }
 
+/// Grup menempel di nomor yang dipakai saat membuat atau bergabung.
+Map<String, String> nomorGrup = {};
+
+Future<void> muatNomorGrup() async {
+  try {
+    final r = await db.from('grup_nomor').select('grup_id,number');
+    nomorGrup = {
+      for (final g in r) g['grup_id'] as String: g['number'] as String
+    };
+  } catch (e) {
+    debugPrint('Gagal memuat nomor grup: $e');
+  }
+}
+
+/// Grup lama yang belum punya catatan dianggap milik nomor pertama.
+bool grupDiNomor(Object? id, String? aktif, String? utama) =>
+    (nomorGrup['$id'] ?? utama) == aktif;
+
+/// Jalankan buat / gabung grup, lalu catat grup barunya ke nomor aktif.
+Future<void> _masukGrup(Future<dynamic> Function() aksi) async {
+  Future<Set<String>> daftarId() async =>
+      {for (final g in await db.from('grup').select('id')) '${g['id']}'};
+  final milik = await nomorSaya();
+  final pilihan =
+      (await SharedPreferences.getInstance()).getString('nomor_aktif');
+  final aktif = milik.contains(pilihan) ? pilihan : milik.firstOrNull;
+  final lama = await daftarId();
+  await aksi();
+  final baru = (await daftarId()).difference(lama);
+  if (aktif != null && baru.isNotEmpty) {
+    await db.from('grup_nomor').upsert(
+        [for (final id in baru) {'grup_id': id, 'number': aktif}],
+        onConflict: 'user_id,grup_id');
+  }
+  ubahGrup.value++;
+  if (baru.isEmpty) {
+    throw 'Akun ini sudah ada di grup itu, cek nomor kamu yang lain';
+  }
+}
+
 Future<void> gabungGrup(BuildContext context, String link) async {
   try {
     final kode = link.split(awalanLink).last.trim().split(RegExp(r'\s')).first;
-    await db.rpc('gabung_grup', params: {'k': kode});
-    ubahGrup.value++;
+    await _masukGrup(() => db.rpc('gabung_grup', params: {'k': kode}));
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
           notifKaca('Berhasil gabung, cek halaman Chat'));
@@ -190,8 +230,8 @@ void menuGrup(BuildContext context) => showCupertinoModalPopup(
                       context, 'Buat grup', ['Nama grup', 'Deskripsi grup']);
                   if (v == null || v[0].isEmpty) return;
                   try {
-                    await db.rpc('buat_grup', params: {'n': v[0], 'd': v[1]});
-                    ubahGrup.value++;
+                    await _masukGrup(() => db
+                        .rpc('buat_grup', params: {'n': v[0], 'd': v[1]}));
                   } catch (e) {
                     if (context.mounted) pesanError(context, e);
                   }
@@ -217,6 +257,8 @@ class DaftarGrup extends StatefulWidget {
       required this.cari,
       required this.hanyaBelum,
       required this.hanyaFavorit,
+      required this.aktif,
+      required this.utama,
       required this.favorit,
       required this.arsip,
       required this.lihatArsip,
@@ -228,6 +270,7 @@ class DaftarGrup extends StatefulWidget {
   final String cari;
   final bool hanyaBelum, hanyaFavorit;
   final Set<String> favorit, arsip;
+  final String? aktif, utama;
   final bool lihatArsip;
   final void Function(String kunci) tahan;
   @override
@@ -253,6 +296,7 @@ class _DaftarGrupState extends State<DaftarGrup> {
   // Daftar disimpan supaya tidak diambil ulang setiap mengetik di kolom cari.
   Future<void> muat() async {
     try {
+      await muatNomorGrup();
       final r = await db.from('grup').select();
       if (mounted) setState(() => grup = r);
     } catch (e) {
@@ -264,6 +308,7 @@ class _DaftarGrupState extends State<DaftarGrup> {
   Widget build(BuildContext context) => Column(children: [
         for (final g in grup)
           if ((g['nama'] as String).toLowerCase().contains(widget.cari) &&
+              grupDiNomor(g['id'], widget.aktif, widget.utama) &&
               (!widget.hanyaFavorit || widget.favorit.contains('g_${g['id']}')) &&
               (widget.cari.isNotEmpty ||
                   widget.arsip.contains('g_${g['id']}') == widget.lihatArsip) &&
