@@ -307,6 +307,8 @@ class _ChatPageState extends State<ChatPage> implements Segar {
   final cari = TextEditingController();
   int saring = 0; // 0 semua, 1 belum dibaca, 2 favorit, 3 grup
   Set<String> favorit = {};
+  Set<String> arsip = {};
+  bool lihatArsip = false;
   final stream = db
       .from('pesan')
       .stream(primaryKey: ['id'])
@@ -320,6 +322,7 @@ class _ChatPageState extends State<ChatPage> implements Segar {
         setState(() {
           favorit = {...?c.getStringList('favorit')};
           sematan = {...?c.getStringList('sematan')};
+          arsip = {...?c.getStringList('arsip')};
         });
       }
     });
@@ -414,6 +417,18 @@ class _ChatPageState extends State<ChatPage> implements Segar {
     await (await muatCatatan()).setStringList('sematan', sematan.toList());
   }
 
+  Future<void> ubahArsip(String kunci) async {
+    setState(() {
+      if (!arsip.remove(kunci)) arsip.add(kunci);
+      if (arsip.isEmpty) lihatArsip = false;
+    });
+    await (await muatCatatan()).setStringList('arsip', arsip.toList());
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(notifKaca(tr(
+          arsip.contains(kunci) ? 'Chat diarsipkan' : 'Dikeluarkan dari arsip')));
+    }
+  }
+
   /// Popup saat chat orang atau grup ditahan. Kunci grup diawali 'g_'.
   void menuTahan(String kunci) {
     HapticFeedback.mediumImpact();
@@ -428,6 +443,8 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                       () => ubahSematan(kunci)),
                   (favorit.contains(kunci) ? 'Hapus favorit' : 'Jadikan favorit',
                       false, () => ubahFavorit(kunci)),
+                  (arsip.contains(kunci) ? 'Keluarkan dari arsip' : 'Arsipkan',
+                      false, () => ubahArsip(kunci)),
                   ('Hapus chat', true, () => hapusChat(kunci)),
                 ])
                   CupertinoActionSheetAction(
@@ -658,7 +675,10 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                       for (final n in {...terakhir.keys, ...kontak.keys})
                         if ((saring != 1 || belum[n] != null) &&
                             (saring != 2 || favorit.contains(n)) &&
-                            '${kontak[n] ?? ''} $n'.toLowerCase().contains(kata))
+                            '${kontak[n] ?? ''} $n'.toLowerCase().contains(kata) &&
+                            // Saat mencari, chat arsip tetap ikut ketemu.
+                            (kata.isNotEmpty ||
+                                arsip.contains(n) == lihatArsip))
                           if (terakhir.containsKey(n) ||
                               kata.isNotEmpty ||
                               !chatDihapus(kunciPribadi(aktif!, n)))
@@ -686,7 +706,29 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                               tanyaAi(tanya);
                             },
                           ),
-                        if (saring == 0 && kata.isEmpty)
+                        if (lihatArsip)
+                          ListTile(
+                            leading: const Icon(CupertinoIcons.back, color: red),
+                            title: Text(tr('Diarsipkan'),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800)),
+                            onTap: () => setState(() => lihatArsip = false),
+                          ),
+                        if (!lihatArsip &&
+                            arsip.isNotEmpty &&
+                            saring == 0 &&
+                            kata.isEmpty)
+                          ListTile(
+                            leading: const Icon(CupertinoIcons.archivebox,
+                                color: red),
+                            title: Text(tr('Diarsipkan'),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700)),
+                            trailing: Text('${arsip.length}',
+                                style: const TextStyle(color: Colors.black54)),
+                            onTap: () => setState(() => lihatArsip = true),
+                          ),
+                        if (saring == 0 && kata.isEmpty && !lihatArsip)
                           ListTile(
                             leading: const CircleAvatar(
                                 backgroundColor: red,
@@ -720,6 +762,8 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                                 hanyaBelum: saring == 1,
                                 hanyaFavorit: saring == 2,
                                 favorit: favorit,
+                                arsip: arsip,
+                                lihatArsip: lihatArsip,
                                 sematan: sematan,
                                 disemat: disemat,
                                 tahan: menuTahan),
