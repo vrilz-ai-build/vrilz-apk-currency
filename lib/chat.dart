@@ -50,6 +50,19 @@ void pesanError(BuildContext c, Object e) {
       content: Text(e is PostgrestException ? e.message : 'Gagal: $e')));
 }
 
+/// Jam kirim kecil di bawah pesan suara, misalnya 19.10.
+Widget jamPesan(Map<String, dynamic> p, bool aku) {
+  final w = DateTime.tryParse('${p['dibuat'] ?? p['created_at']}')?.toLocal();
+  if (w == null) return const SizedBox.shrink();
+  return Padding(
+    padding: const EdgeInsets.only(right: 4),
+    child: Text(
+        '${w.hour.toString().padLeft(2, '0')}.${w.minute.toString().padLeft(2, '0')}',
+        style: TextStyle(
+            color: aku ? Colors.white70 : Colors.black45, fontSize: 10)),
+  );
+}
+
 Widget fotoBulat(String? path, [double r = 20]) => CircleAvatar(
       radius: r,
       // Di-decode kecil saja: foto asli 1440px boros memori untuk bulatan ini.
@@ -1167,6 +1180,15 @@ class _RoomState extends State<Room> {
                           final aku = p['dari'] == widget.saya;
                           final dibaca = p['dibaca'] != null;
                           final sampai = dibaca || p['diterima'] != null;
+                          // Centang terkirim atau dibaca.
+                          final tanda = Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Icon(sampai ? Icons.done_all : Icons.done,
+                                size: 15,
+                                color: dibaca && centangBiruSaya
+                                    ? Colors.lightBlueAccent
+                                    : Colors.white70),
+                          );
                           final kotak = Container(
                                 constraints: const BoxConstraints(maxWidth: 280),
                                 margin: const EdgeInsets.only(top: 6),
@@ -1180,19 +1202,14 @@ class _RoomState extends State<Room> {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       kepalaPesan(p, aku, namaPengirim),
-                                      isiPesan(p, aku),
-                                      if (aku)
-                                        Padding(
-                                          padding: const EdgeInsets.only(top: 3),
-                                          child: Icon(
-                                              sampai
-                                                  ? Icons.done_all
-                                                  : Icons.done,
-                                              size: 15,
-                                              color: dibaca && centangBiruSaya
-                                                  ? Colors.lightBlueAccent
-                                                  : Colors.white70),
-                                        ),
+                                      isiPesan(p, aku,
+                                          bawah: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                jamPesan(p, aku),
+                                                if (aku) tanda,
+                                              ])),
+                                      if (aku && p['audio'] == null) tanda,
                                     ]),
                               );
                           return geserBalas(
