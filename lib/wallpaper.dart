@@ -56,18 +56,19 @@ class _LatarChatState extends State<LatarChat> {
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-      valueListenable: _gantiWallpaper,
-      builder: (_, __, ___) {
-        final foto = _gambar(widget.kunci);
-        if (foto == null) return Latar(child: widget.child);
-        return Stack(fit: StackFit.expand, children: [
-          ColoredBox(
-              color: Colors.white,
-              child: _isiWallpaper(foto, _buram(widget.kunci))),
-          widget.child,
-        ]);
-      });
+  Widget build(BuildContext context) => BackdropGroup(
+      child: ValueListenableBuilder(
+          valueListenable: _gantiWallpaper,
+          builder: (_, __, ___) {
+            final foto = _gambar(widget.kunci);
+            if (foto == null) return Latar(child: widget.child);
+            return Stack(fit: StackFit.expand, children: [
+              ColoredBox(
+                  color: Colors.white,
+                  child: _isiWallpaper(foto, _buram(widget.kunci))),
+              widget.child,
+            ]);
+          }));
 }
 
 void menuWallpaper(BuildContext context, String kunci) {
