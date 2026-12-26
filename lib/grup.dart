@@ -7,6 +7,7 @@ import 'balas.dart';
 import 'belum.dart';
 import 'wallpaper.dart';
 import 'chat.dart';
+import 'pratinjau.dart';
 import 'kaca.dart';
 import 'main.dart';
 import 'stiker.dart';
@@ -68,7 +69,23 @@ Widget isiPesan(Map<String, dynamic> p, bool aku, {Widget? bawah}) {
   final foto = p['foto'] as String?;
   if (foto != null) return FotoChat(key: ValueKey(foto), path: foto);
   final gaya = TextStyle(color: aku ? Colors.white : ink);
-  if (!isi.contains(awalanLink)) return Text(isi, style: gaya);
+  if (!isi.contains(awalanLink)) {
+    final link = cariLink(isi);
+    if (link == null) return Text(isi, style: gaya);
+    // Link: kartu pratinjau di atas, teksnya di bawah, keduanya bisa diketuk.
+    return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PratinjauLink(key: ValueKey(link), link: link),
+          GestureDetector(
+              onTap: () => bukaLink(link),
+              child: Text(isi,
+                  style: gaya.copyWith(
+                      decoration: TextDecoration.underline,
+                      decorationColor: gaya.color))),
+        ]);
+  }
   final kode = isi.split(awalanLink).last.split(RegExp(r'\s')).first;
   final lain = isi.replaceAll('$awalanLink$kode', '').trim();
   return Column(mainAxisSize: MainAxisSize.min, children: [
