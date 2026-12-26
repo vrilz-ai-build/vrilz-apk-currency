@@ -8,6 +8,7 @@ import 'belum.dart';
 import 'wallpaper.dart';
 import 'chat.dart';
 import 'pratinjau.dart';
+import 'privasi.dart';
 import 'kaca.dart';
 import 'kontak.dart';
 import 'main.dart';
@@ -423,14 +424,16 @@ class _RoomGrupState extends State<RoomGrup> {
   void initState() {
     super.initState();
     muatNomor();
-    db.from('profil').select('user_id,nama,foto').then((r) {
+    db.from('profil').select('user_id,nama,foto').then((r) async {
+      final khusus = await fotoKhusus();
       if (mounted) {
         setState(() {
           nama = {
             for (final p in r) p['user_id'] as String: p['nama'] as String
           };
           foto = {
-            for (final p in r) p['user_id'] as String: p['foto'] as String?
+            for (final p in r) p['user_id'] as String: p['foto'] as String?,
+            ...khusus,
           };
         });
       }
@@ -656,7 +659,8 @@ class _InfoGrupState extends State<InfoGrup> {
       };
       final foto = {
         for (final p in await db.from('profil').select('user_id,foto'))
-          p['user_id'] as String: p['foto'] as String?
+          p['user_id'] as String: p['foto'] as String?,
+        ...await fotoKhusus(),
       };
       final saya = db.auth.currentUser!.id;
       final isi = <String, (String, String?, String?)>{};
