@@ -1181,6 +1181,10 @@ class _RoomState extends State<Room> {
         'file': path
       });
 
+  Future<void> kirimKontak(String isi) => db
+      .from('pesan')
+      .insert({'dari': widget.saya, 'ke': widget.dia, 'isi': isi});
+
   Future<void> kirimStiker(String path, String nama) => db.from('pesan').insert(
       {'dari': widget.saya, 'ke': widget.dia, 'isi': '💟 $nama', 'foto': path});
 
@@ -1337,7 +1341,9 @@ class _RoomState extends State<Room> {
                 fokus: fokus,
                 petunjuk: tr('Pesan'),
                 tambah: TombolTambah(
-                    kirimFoto: kirimFoto, kirimFile: kirimFile),
+                    kirimFoto: kirimFoto,
+                    kirimFile: kirimFile,
+                    kirimKontak: kirimKontak),
                 stiker: () => pilihStiker(context, kirimStiker),
                 kamera: TombolFoto(kirim: kirimFoto),
                 mikrofon: TombolSuara(kirim: kirimSuara),
