@@ -20,8 +20,9 @@ const awalanLink = 'https://vrilzzhub.grub.vrilzzsert.';
 final ubahGrup = ValueNotifier(0);
 
 Future<List<String>?> _isian(
-    BuildContext context, String judul, List<String> label) async {
-  final c = [for (final _ in label) TextEditingController()];
+    BuildContext context, String judul, List<String> label,
+    [String awal = '']) async {
+  final c = [for (final _ in label) TextEditingController(text: awal)];
   final ok = await showCupertinoDialog<bool>(
       context: context,
       builder: (d) => CupertinoAlertDialog(
@@ -682,29 +683,36 @@ class _InfoGrupState extends State<InfoGrup> {
     }
   }
 
-  /// Anggota yang belum disimpan: pilih chat atau simpan ke kontak.
-  Future<void> pilihanNomor(String nomor) async {
+  /// Anggota diketuk: tambah / edit kontak, atau chat.
+  /// [nama] null berarti nomornya belum ada di kontak.
+  Future<void> pilihanNomor(String nomor, String? nama) async {
     final pilih = await showCupertinoModalPopup<String>(
         context: context,
         builder: (c) => CupertinoActionSheet(
-              title: Text(nomor),
+              title: Text(nama ?? nomor),
               actions: [
                 CupertinoActionSheetAction(
-                    onPressed: () => Navigator.pop(c, 'chat'),
-                    child: Text(tr('Chat nomor ini'))),
-                CupertinoActionSheetAction(
                     onPressed: () => Navigator.pop(c, 'simpan'),
-                    child: Text(tr('Tambahkan ke kontak'))),
+                    child: Text(tr(nama == null
+                        ? 'Tambahkan ke kontak'
+                        : 'Edit kontak'))),
+                CupertinoActionSheetAction(
+                    onPressed: () => Navigator.pop(c, 'chat'),
+                    child: Text(tr('Chat'))),
               ],
               cancelButton: CupertinoActionSheetAction(
                   onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
             ));
     if (pilih == null || !mounted) return;
     if (pilih == 'chat') {
-      await chatKontak(context, (nama: nomor, nomor: nomor));
+      await chatKontak(context, (nama: nama ?? nomor, nomor: nomor));
       return;
     }
-    final v = await _isian(context, tr('Simpan kontak'), [tr('Nama')]);
+    final v = await _isian(
+        context,
+        tr(nama == null ? 'Simpan kontak' : 'Edit kontak'),
+        [tr('Nama')],
+        nama ?? '');
     if (v == null || v[0].isEmpty || !mounted) return;
     try {
       await db.from('kontak').upsert({'number': nomor, 'nama': v[0]},
@@ -792,16 +800,15 @@ class _InfoGrupState extends State<InfoGrup> {
               leading: fotoBulat(foto, 20),
               title: Text(judul),
               subtitle: no == null ? null : Text(no),
-              // Diketuk untuk chat pribadi, kecuali diri sendiri.
+              // Diketuk memunculkan pilihan, kecuali diri sendiri.
               // Yang belum disimpan, judulnya adalah nomornya.
               trailing: judul == tr('Kamu')
                   ? null
                   : const Icon(CupertinoIcons.chat_bubble, color: red),
               onTap: judul == tr('Kamu')
                   ? null
-                  : no == null
-                      ? () => pilihanNomor(judul)
-                      : () => chatKontak(context, (nama: judul, nomor: no)),
+                  : () => pilihanNomor(
+                      no ?? judul, no == null ? null : judul),
             ),
         const Divider(),
         ListTile(
