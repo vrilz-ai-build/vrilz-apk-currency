@@ -75,22 +75,25 @@ Widget kepalaPesan(Map<String, dynamic> p, bool aku, String Function(String) nam
                   fontStyle: FontStyle.italic)),
         if (kutipan != null)
           Container(
-            margin: const EdgeInsets.only(bottom: 6),
-            padding: const EdgeInsets.all(8),
+            constraints: const BoxConstraints(maxWidth: 220),
+            margin: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
                 color: warna.withAlpha(30),
-                borderRadius: BorderRadius.circular(10)),
+                borderRadius: BorderRadius.circular(8)),
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(nama(p['balas_dari'] as String? ?? ''),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           color: warna,
                           fontSize: 12,
                           fontWeight: FontWeight.w700)),
                   Text(kutipan,
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: warna, fontSize: 13)),
                 ]),
