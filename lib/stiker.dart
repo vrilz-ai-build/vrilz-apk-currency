@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'bahasa.dart';
 import 'chat.dart';
+import 'kaca.dart';
 import 'main.dart';
 
 typedef Stiker = ({String path, String nama, String url});
@@ -126,10 +127,9 @@ Future<void> tawariFavorit(
               FileOptions(contentType: gif ? 'image/gif' : 'image/png'));
     }
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(tr(ada
+      ScaffoldMessenger.of(context).showSnackBar(notifKaca(tr(ada
               ? 'Stiker sudah ada di favorit'
-              : 'Ditambahkan ke favorit'))));
+              : 'Ditambahkan ke favorit')));
     }
   } catch (e) {
     if (context.mounted) pesanError(context, e);
@@ -313,8 +313,7 @@ class _TombolTambahState extends State<TombolTambah> {
       if (jenis == 'live' &&
           !latin1.decode(await f.readAsBytes()).contains('ftyp')) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(tr('Foto ini tidak ada videonya, dikirim biasa'))));
+        ScaffoldMessenger.of(context).showSnackBar(notifKaca(tr('Foto ini tidak ada videonya, dikirim biasa')));
       }
       if (!mounted) return;
       if (jenis == 'file' && await f.length() > _maksimal) {
