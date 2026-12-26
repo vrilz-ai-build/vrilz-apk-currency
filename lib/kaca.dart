@@ -61,7 +61,8 @@ class Latar extends StatelessWidget {
       );
 }
 
-class NavKaca extends StatelessWidget {
+/// Bar bawah kaca. Pilihannya bisa ditahan lalu digeser kanan kiri.
+class NavKaca extends StatefulWidget {
   const NavKaca(
       {super.key,
       required this.tab,
@@ -72,63 +73,115 @@ class NavKaca extends StatelessWidget {
   final ValueChanged<int> onTap;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(36),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-              child: Container(
-                height: 70,
-                padding: const EdgeInsets.all(6),
-                decoration: hiasanKaca(36),
-                child: Stack(children: [
-                  AnimatedAlign(
-                    duration: const Duration(milliseconds: 350),
-                    curve: Curves.easeOutBack,
-                    alignment: AlignmentDirectional(
-                        -1 + 2 * tab / (items.length - 1), 0),
-                    child: FractionallySizedBox(
-                      widthFactor: 1 / items.length,
-                      heightFactor: 1,
-                      child: Container(decoration: hiasanKaca(30)),
-                    ),
-                  ),
-                  Row(children: [
-                    for (final (i, e) in items.indexed)
-                      Expanded(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => onTap(i),
-                          child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(e.$1,
-                                    color: i == tab
-                                        ? const Color(0xFFC8102E)
-                                        : const Color(0xFF1C1B1F)),
-                                Text(e.$2,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: i == tab
-                                            ? FontWeight.w700
-                                            : FontWeight.w400,
-                                        color: i == tab
-                                            ? const Color(0xFFC8102E)
-                                            : const Color(0xFF1C1B1F))),
-                              ]),
+  State<NavKaca> createState() => _NavKacaState();
+}
+
+class _NavKacaState extends State<NavKaca> {
+  double? geser; // posisi kapsul selama digeser, null kalau dilepas
+
+  void _ikuti(double x, double lebar) {
+    final akhir = widget.items.length - 1;
+    var p = (x / (lebar / widget.items.length) - 0.5)
+        .clamp(0.0, akhir.toDouble())
+        .toDouble();
+    // Bahasa kanan ke kiri: urutan tab terbalik.
+    if (Directionality.of(context) == TextDirection.rtl) p = akhir - p;
+    if (p.round() != (geser?.round() ?? widget.tab)) {
+      HapticFeedback.selectionClick();
+    }
+    setState(() => geser = p);
+  }
+
+  void _lepas() {
+    final p = geser;
+    if (p == null) return;
+    setState(() => geser = null);
+    widget.onTap(p.round());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.items;
+    final aktif = geser?.round() ?? widget.tab;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(36),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+            child: Container(
+              height: 70,
+              padding: const EdgeInsets.all(6),
+              decoration: hiasanKaca(36),
+              child: LayoutBuilder(
+                builder: (_, ukuran) => GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragStart: (d) =>
+                      _ikuti(d.localPosition.dx, ukuran.maxWidth),
+                  onHorizontalDragUpdate: (d) =>
+                      _ikuti(d.localPosition.dx, ukuran.maxWidth),
+                  onHorizontalDragEnd: (_) => _lepas(),
+                  onHorizontalDragCancel: _lepas,
+                  child: Stack(fit: StackFit.expand, children: [
+                    AnimatedAlign(
+                      // Saat digeser ikut jari tanpa jeda.
+                      duration:
+                          Duration(milliseconds: geser == null ? 350 : 0),
+                      curve: Curves.easeOutBack,
+                      alignment: AlignmentDirectional(
+                          -1 +
+                              2 *
+                                  (geser ?? widget.tab.toDouble()) /
+                                  (items.length - 1),
+                          0),
+                      child: FractionallySizedBox(
+                        widthFactor: 1 / items.length,
+                        heightFactor: 1,
+                        child: AnimatedScale(
+                          scale: geser == null ? 1 : 1.12,
+                          duration: const Duration(milliseconds: 150),
+                          child: Container(decoration: hiasanKaca(30)),
                         ),
                       ),
+                    ),
+                    Row(children: [
+                      for (final (i, e) in items.indexed)
+                        Expanded(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => widget.onTap(i),
+                            child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(e.$1,
+                                      color: i == aktif
+                                          ? const Color(0xFFC8102E)
+                                          : const Color(0xFF1C1B1F)),
+                                  Text(e.$2,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: i == aktif
+                                              ? FontWeight.w700
+                                              : FontWeight.w400,
+                                          color: i == aktif
+                                              ? const Color(0xFFC8102E)
+                                              : const Color(0xFF1C1B1F))),
+                                ]),
+                          ),
+                        ),
+                    ]),
                   ]),
-                ]),
+                ),
               ),
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 const _merah = Color(0xFFC8102E);
