@@ -171,20 +171,22 @@ PreferredSizeWidget headerKaca(BuildContext context,
       preferredSize: const Size.fromHeight(64),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.dark,
-        // Header selebar layar, tembus pandang sampai ke bagian paling atas.
-        child: ClipRect(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                    Colors.white.withAlpha(150),
-                    Colors.white.withAlpha(40),
-                  ])),
-              child: SafeArea(
+        // Header hampir tidak kelihatan: hanya buram, makin ke bawah makin tipis.
+        child: Stack(children: [
+          for (final tinggi in const [1.0, 0.75, 0.5])
+            Positioned.fill(
+              child: FractionallySizedBox(
+                alignment: Alignment.topCenter,
+                heightFactor: tinggi,
+                child: ClipRect(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                    child: ColoredBox(color: Colors.white.withAlpha(12)),
+                  ),
+                ),
+              ),
+            ),
+          SafeArea(
           bottom: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
@@ -233,9 +235,7 @@ PreferredSizeWidget headerKaca(BuildContext context,
             ]),
           ),
         ),
-            ),
-          ),
-        ),
+        ]),
       ),
     );
 
