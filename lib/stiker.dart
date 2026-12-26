@@ -91,7 +91,7 @@ Future<bool> buatStiker(BuildContext context) async {
   }
 }
 
-/// Kisi stiker dengan nama, plus kotak untuk membuat stiker baru.
+/// Kisi stiker dengan nama. Buat dan hapus hanya di Pengaturan (pilih == null).
 class KisiStiker extends StatefulWidget {
   const KisiStiker({super.key, this.pilih});
   final void Function(Stiker s)? pilih;
@@ -144,6 +144,12 @@ class _KisiStikerState extends State<KisiStiker> {
         if (isi == null) {
           return const Center(child: CupertinoActivityIndicator());
         }
+        // Di chat (pilih != null) cuma untuk memilih stiker.
+        final baru = widget.pilih == null ? 1 : 0;
+        if (baru == 0 && isi.isEmpty) {
+          return Center(
+              child: Text(tr('Belum ada stiker. Buat di Pengaturan.')));
+        }
         return GridView.builder(
             padding: const EdgeInsets.all(12),
             gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
@@ -151,16 +157,17 @@ class _KisiStikerState extends State<KisiStiker> {
                 childAspectRatio: .8,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10),
-            itemCount: isi.length + 1,
+            itemCount: isi.length + baru,
             itemBuilder: (_, i) {
-              final s = i == 0 ? null : isi[i - 1];
+              final s = i < baru ? null : isi[i - baru];
               return GestureDetector(
                 onTap: s == null
                     ? () async {
                         if (await buatStiker(context)) muat();
                       }
                     : () => widget.pilih?.call(s),
-                onLongPress: s == null ? null : () => hapus(s),
+                onLongPress:
+                    s == null || widget.pilih != null ? null : () => hapus(s),
                 child: Column(children: [
                   Expanded(
                       child: s == null
