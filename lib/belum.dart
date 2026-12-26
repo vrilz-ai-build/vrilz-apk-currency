@@ -56,11 +56,16 @@ Widget angkaBelum(int n) => Container(
       constraints: const BoxConstraints(minWidth: 22),
       height: 22,
       padding: const EdgeInsets.symmetric(horizontal: 6),
-      alignment: Alignment.center,
       decoration: BoxDecoration(
           color: red,
           borderRadius: BorderRadius.circular(11)),
-      child: Text(n > 99 ? '99+' : '$n',
-          style: const TextStyle(
-              color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+      // widthFactor 1: lebarnya pas angka, tidak melar memenuhi baris.
+      child: Center(
+        widthFactor: 1,
+        child: Text(n > 99 ? '99+' : '$n',
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w700)),
+      ),
     );
