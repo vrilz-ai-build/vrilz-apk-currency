@@ -59,3 +59,25 @@ jobs:
         with:
           name: VrilzzSert-ipa
           path: VrilzzSert.ipa
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable }
+      - run: flutter create --platforms=windows --project-name scan_soal .
+      - name: Nama dan logo
+        run: |
+          sed -i 's|L"scan_soal"|L"VrilzzSert"|' windows/runner/main.cpp
+          pip install pillow
+          python -c "from PIL import Image; Image.open('logo.png').save('windows/runner/resources/app_icon.ico')"
+      - run: flutter build windows --release --obfuscate --split-debug-info=build/debug-info --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} --dart-define=SUPABASE_KEY=${{ secrets.SUPABASE_KEY }}
+      - run: mv build/windows/x64/runner/Release/scan_soal.exe build/windows/x64/runner/Release/VrilzzSert.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VrilzzSert-windows
+          path: build/windows/x64/runner/Release
