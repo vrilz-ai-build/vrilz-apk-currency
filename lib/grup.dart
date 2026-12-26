@@ -48,6 +48,14 @@ Future<void> gabungGrup(BuildContext context, String link) async {
   }
 }
 
+Widget tombolGabung(BuildContext context, String isi) => Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: FilledButton.tonalIcon(
+          onPressed: () => gabungGrup(context, isi),
+          icon: const Icon(Icons.group_add_outlined),
+          label: const Text('Gabung grup')),
+    );
+
 void menuGrup(BuildContext context) => showCupertinoModalPopup(
     context: context,
     builder: (s) => CupertinoActionSheet(
@@ -218,12 +226,16 @@ class _RoomGrupState extends State<RoomGrup> {
                               decoration: BoxDecoration(
                                   color: aku ? red : Colors.white,
                                   borderRadius: BorderRadius.circular(20)),
-                              child: Text(
+                              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                Text(
                                   aku
                                       ? p['isi']
                                       : '${nama[p['user_id']] ?? 'Pengguna'}\n${p['isi']}',
                                   style: TextStyle(
                                       color: aku ? Colors.white : ink)),
+                                if ((p['isi'] as String).contains(awalanLink))
+                                  tombolGabung(context, p['isi']),
+                              ]),
                             ),
                           );
                         });
