@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'bahasa.dart';
 import 'chat.dart';
 import 'kaca.dart';
+import 'kontak.dart';
 import 'main.dart';
 
 typedef Stiker = ({String path, String nama, String url});
@@ -270,7 +271,11 @@ Future<void> pilihStiker(BuildContext context,
 /// Tombol + di kiri: kirim foto dari galeri atau kirim file.
 class TombolTambah extends StatefulWidget {
   const TombolTambah(
-      {super.key, required this.kirimFoto, required this.kirimFile});
+      {super.key,
+      required this.kirimFoto,
+      required this.kirimFile,
+      required this.kirimKontak});
+  final Future<void> Function(String isi) kirimKontak;
   final Future<void> Function(String path) kirimFoto;
   final Future<void> Function(String path) kirimFile;
   @override
@@ -296,12 +301,20 @@ class _TombolTambahState extends State<TombolTambah> {
                 CupertinoActionSheetAction(
                     onPressed: () => Navigator.pop(c, 'file'),
                     child: Text(tr('File'))),
+                CupertinoActionSheetAction(
+                    onPressed: () => Navigator.pop(c, 'kontak'),
+                    child: Text(tr('Kontak'))),
               ],
               cancelButton: CupertinoActionSheetAction(
                   onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
             ));
-    if (jenis == null) return;
+    if (jenis == null || !mounted) return;
     try {
+      if (jenis == 'kontak') {
+        final isi = await pilihKontak(context);
+        if (isi != null) await widget.kirimKontak(isi);
+        return;
+      }
       // Foto live diambil lewat pemilih file supaya videonya tidak dibuang.
       final f = jenis == 'foto'
           ? await ImagePicker().pickImage(source: ImageSource.gallery)
