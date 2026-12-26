@@ -2,8 +2,10 @@ import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gal/gal.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bahasa.dart';
+import 'belum.dart';
 import 'chat.dart';
 import 'main.dart';
 
@@ -14,26 +16,119 @@ typedef Balasan = ({String dari, String isi});
 Map<String, dynamic> kolomBalas(Balasan? b) =>
     b == null ? {} : {'balas_dari': b.dari, 'balas_isi': b.isi};
 
-/// Menu saat pesan ditahan, gaya iPhone: latar diburamkan, pesannya menonjol.
+const _emoji = ['❤️', '😂', '😭', '👍', '👎', '😡', '🤔', '🔥', '🥰', '👌'];
+
+bool _pesanGrup(Map<String, dynamic> p) => p.containsKey('grup_id');
+
+String _kunciHapus(Map<String, dynamic> p) =>
+    'hapus_${_pesanGrup(p) ? 'g' : 'p'}_${db.auth.currentUser!.id}';
+
+/// Pesan yang sudah "dihapus untuk saya" di HP ini.
+bool tersembunyi(Map<String, dynamic> p) =>
+    catatan?.getStringList(_kunciHapus(p))?.contains('${p['id']}') ?? false;
+
+Future<void> _hapusUntukSaya(Map<String, dynamic> p) async {
+  final c = await muatCatatan();
+  final kunci = _kunciHapus(p);
+  await c.setStringList(kunci, [...?c.getStringList(kunci), '${p['id']}']);
+  sudahBaca.value++;
+}
+
+Future<void> _reaksi(
+    BuildContext context, Map<String, dynamic> p, String emoji) async {
+  try {
+    await db.rpc(_pesanGrup(p) ? 'reaksi_grup' : 'reaksi_pesan',
+        params: {'pesan_id': '${p['id']}', 'emoji': emoji});
+  } catch (e) {
+    if (context.mounted) pesanError(context, e);
+  }
+}
+
+Future<void> _tarik(BuildContext context, Map<String, dynamic> p) async {
+  try {
+    await db.rpc(_pesanGrup(p) ? 'tarik_grup' : 'tarik_pesan',
+        params: {'pesan_id': '${p['id']}'});
+  } catch (e) {
+    if (context.mounted) pesanError(context, e);
+    return;
+  }
+  final foto = p['foto'] as String?;
+  if (foto == null) return;
+  try {
+    await db.storage.from('chat').remove([foto]);
+  } catch (e) {
+    debugPrint('File foto tidak terhapus: $e');
+  }
+}
+
+Future<void> _simpanFoto(BuildContext context, String path) async {
+  try {
+    await Gal.putImageBytes(await db.storage.from('chat').download(path));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(tr('Foto disimpan ke galeri'))));
+    }
+  } catch (e) {
+    if (context.mounted) pesanError(context, e);
+  }
+}
+
+/// Emoji yang menempel di bawah gelembung.
+Widget denganReaksi(Map<String, dynamic> p, bool aku, Widget gelembung) {
+  final r = p['reaksi'];
+  if (r is! Map || r.isEmpty) return gelembung;
+  final jumlah = <String, int>{};
+  for (final e in r.values) {
+    jumlah['$e'] = (jumlah['$e'] ?? 0) + 1;
+  }
+  return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment:
+          aku ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        gelembung,
+        Container(
+          margin: EdgeInsets.only(
+              top: 2, left: !aku && _pesanGrup(p) ? 46 : 8, right: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0x22000000))),
+          child: Text(
+              jumlah.entries
+                  .map((e) => e.value > 1 ? '${e.key} ${e.value}' : e.key)
+                  .join(' '),
+              style: const TextStyle(color: ink, fontSize: 13)),
+        ),
+      ]);
+}
+
+/// Menu saat pesan ditahan: emoji di atas, pesan di tengah, menu di bawah.
 void menuPesan(BuildContext context, Map<String, dynamic> p,
     {required Widget pesan,
     required bool aku,
     required VoidCallback balas,
+    required VoidCallback segarkan,
     void Function(String isi)? terjemahkan}) {
   final isi = p['isi'] as String;
+  final foto = p['foto'] as String?;
+  final ditarik = p['ditarik'] == true;
+  final r = p['reaksi'];
+  final punyaku = r is Map ? r[db.auth.currentUser!.id] : null;
   HapticFeedback.mediumImpact();
   FocusManager.instance.primaryFocus?.unfocus();
   showGeneralDialog(
       context: context,
       barrierDismissible: true,
       barrierLabel: tr('Tutup'),
-      barrierColor: Colors.black26,
+      barrierColor: Colors.black12,
       transitionDuration: const Duration(milliseconds: 220),
       transitionBuilder: (_, anim, __, child) {
         final halus = CurvedAnimation(parent: anim, curve: Curves.easeOut);
         return BackdropFilter(
           filter: ImageFilter.blur(
-              sigmaX: 14 * halus.value, sigmaY: 14 * halus.value),
+              sigmaX: 16 * halus.value, sigmaY: 16 * halus.value),
           child: FadeTransition(
               opacity: halus,
               child: ScaleTransition(
@@ -42,39 +137,95 @@ void menuPesan(BuildContext context, Map<String, dynamic> p,
         );
       },
       pageBuilder: (c, _, __) {
-        Widget aksi(String label, IconData ikon, VoidCallback jalan) =>
-            InkWell(
-              onTap: () {
-                Navigator.pop(c);
-                jalan();
-              },
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                child: Row(children: [
-                  Expanded(
-                      child: Text(tr(label),
-                          style: const TextStyle(color: ink, fontSize: 16))),
-                  Icon(ikon, color: ink, size: 20),
-                ]),
-              ),
-            );
-        final menu = [
-          aksi('Balas', CupertinoIcons.reply, balas),
-          aksi('Teruskan', CupertinoIcons.arrowshape_turn_up_right,
-              () => teruskan(context, p)),
-          aksi('Salin', CupertinoIcons.doc_on_doc,
-              () => Clipboard.setData(ClipboardData(text: isi))),
-          if (terjemahkan != null)
-            aksi('Terjemahkan', CupertinoIcons.globe, () => terjemahkan(isi)),
-        ];
+        Widget aksi(String label, IconData ikon, VoidCallback jalan,
+            {Color warna = ink}) {
+          return InkWell(
+            onTap: () {
+              Navigator.pop(c);
+              jalan();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+              child: Row(children: [
+                Icon(ikon, color: warna, size: 21),
+                const SizedBox(width: 14),
+                Text(tr(label), style: TextStyle(color: warna, fontSize: 16)),
+              ]),
+            ),
+          );
+        }
+
+        final barEmoji = Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          decoration: BoxDecoration(
+              color: Colors.white.withAlpha(240),
+              borderRadius: BorderRadius.circular(32)),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.all(5),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              for (final e in _emoji)
+                GestureDetector(
+                  onTap: () {
+                    Navigator.pop(c);
+                    // Ketuk emoji yang sama lagi untuk menghapusnya.
+                    _reaksi(context, p, punyaku == e ? '' : e);
+                  },
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: punyaku == e ? const Color(0xFFF9DDE1) : null),
+                    child: Text(e, style: const TextStyle(fontSize: 27)),
+                  ),
+                ),
+            ]),
+          ),
+        );
+
+        final menu = Container(
+          width: 250,
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          decoration: BoxDecoration(
+              color: Colors.white.withAlpha(235),
+              borderRadius: BorderRadius.circular(24)),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (!ditarik) ...[
+                aksi('Balas', CupertinoIcons.reply, balas),
+                aksi('Teruskan', CupertinoIcons.arrowshape_turn_up_right,
+                    () => teruskan(context, p)),
+                aksi('Salin', CupertinoIcons.doc_on_doc,
+                    () => Clipboard.setData(ClipboardData(text: isi))),
+                if (foto != null)
+                  aksi('Simpan foto', CupertinoIcons.arrow_down_to_line,
+                      () => _simpanFoto(context, foto))
+                else if (terjemahkan != null)
+                  aksi('Terjemahkan', CupertinoIcons.globe,
+                      () => terjemahkan(isi)),
+              ],
+              aksi('Hapus untuk saya', CupertinoIcons.trash, () async {
+                await _hapusUntukSaya(p);
+                if (context.mounted) segarkan();
+              }),
+              if (aku && !ditarik)
+                aksi('Tarik pesan', CupertinoIcons.arrow_counterclockwise,
+                    () => _tarik(context, p),
+                    warna: red),
+            ]),
+          ),
+        );
+
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => Navigator.pop(c),
           child: SafeArea(
             child: Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(14),
                 child: Material(
                   type: MaterialType.transparency,
                   child: Column(
@@ -82,27 +233,10 @@ void menuPesan(BuildContext context, Map<String, dynamic> p,
                           ? CrossAxisAlignment.end
                           : CrossAxisAlignment.start,
                       children: [
+                        if (!ditarik) barEmoji,
                         IgnorePointer(child: pesan),
-                        const SizedBox(height: 10),
-                        Container(
-                          width: 240,
-                          clipBehavior: Clip.antiAlias,
-                          decoration: BoxDecoration(
-                              color: Colors.white.withAlpha(235),
-                              borderRadius: BorderRadius.circular(16)),
-                          child: Material(
-                            type: MaterialType.transparency,
-                            child:
-                                Column(mainAxisSize: MainAxisSize.min, children: [
-                              for (var i = 0; i < menu.length; i++) ...[
-                                if (i > 0)
-                                  const Divider(
-                                      height: 1, color: Color(0x1F000000)),
-                                menu[i],
-                              ]
-                            ]),
-                          ),
-                        ),
+                        const SizedBox(height: 8),
+                        menu,
                       ]),
                 ),
               ),
