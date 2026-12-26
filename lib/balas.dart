@@ -24,8 +24,25 @@ String _kunciHapus(Map<String, dynamic> p) =>
     'hapus_${_pesanGrup(p) ? 'g' : 'p'}_${db.auth.currentUser!.id}';
 
 /// Pesan yang sudah "dihapus untuk saya" di HP ini.
+String _kunciBersih(String chat) =>
+    'bersih_${db.auth.currentUser!.id}_$chat';
+
+bool chatDihapus(String chat) => catatan?.getInt(_kunciBersih(chat)) != null;
+
+/// Hapus chat untuk saya: pesan sampai id ini tidak ditampilkan lagi.
+Future<void> bersihkanChat(String chat, int sampai) async {
+  final c = await muatCatatan();
+  await c.setInt(_kunciBersih(chat), sampai);
+  sudahBaca.value++;
+}
+
 bool tersembunyi(Map<String, dynamic> p) =>
-    catatan?.getStringList(_kunciHapus(p))?.contains('${p['id']}') ?? false;
+    idPesan(p) <=
+        (catatan?.getInt(_kunciBersih(p['grup_id'] != null
+                ? kunciGrup(p['grup_id'])
+                : kunciPribadi(p['dari'], p['ke']))) ??
+            -1) ||
+    (catatan?.getStringList(_kunciHapus(p))?.contains('${p['id']}') ?? false);
 
 Future<void> _hapusUntukSaya(Map<String, dynamic> p) async {
   final c = await muatCatatan();
