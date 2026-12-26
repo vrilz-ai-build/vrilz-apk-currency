@@ -1,0 +1,129 @@
+import 'dart:convert';
+import 'package:flutter/cupertino.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const _lain =
+    '日本語,한국어,Basa Jawa,Basa Sunda,हिन्दी,ไทย,Tiếng Việt,Filipino,Français,Deutsch,Português,Русский,Türkçe,Italiano,Nederlands,Polski,Українська,Română,Ελληνικά,Čeština,Magyar,Svenska,Norsk,Dansk,Suomi,Български,Српски,Hrvatski,Slovenčina,Slovenščina,Lietuvių,Latviešu,Eesti,Shqip,Македонски,Bosanski,Íslenska,Gaeilge,Cymraeg,Català,Euskara,Galego,Malti,Беларуская,עברית,فارسی,اردو,پښتو,سنڌي,کوردی,ئۇيغۇرچە,বাংলা,ਪੰਜਾਬੀ,ગુજરાતી,मराठी,தமிழ்,తెలుగు,ಕನ್ನಡ,മലയാളം,ଓଡ଼ିଆ,অসমীয়া,नेपाली,සිංහල,မြန်မာ,ខ្មែរ,ລາວ,Монгол,Қазақ,Oʻzbek,Кыргыз,Тоҷикӣ,Türkmen,Azərbaycan,ქართული,Հայերեն,አማርኛ,ትግርኛ,Soomaali,Kiswahili,Hausa,Yorùbá,Igbo,isiZulu,isiXhosa,Afrikaans,Malagasy,Kinyarwanda,Māori,Samoa,Hawaiʻi,Haitian Creole,Esperanto,Latina,Basa Bali,Bahasa Minang,Bahasa Banjar,Basa Bugis,Basa Aceh,Madhura';
+
+const kananKeKiri = {'ar', 'עברית', 'فارسی', 'اردو', 'پښتو', 'سنڌي', 'کوردی', 'ئۇيغۇرچە'};
+
+Map<String, String> _ai = {};
+
+final daftarBahasa = <String, String>{
+  'id': 'Indonesia',
+  'en': 'English',
+  'ms': 'Melayu',
+  'ar': 'العربية',
+  'es': 'Español',
+  'zh': '中文',
+  for (final n in _lain.split(',')) n: n,
+};
+final bahasa = ValueNotifier('id');
+
+Future<void> muatBahasa() async {
+  final p = await SharedPreferences.getInstance();
+  final kode = p.getString('bahasa') ?? 'id';
+  _ai = Map<String, String>.from(jsonDecode(p.getString('kata_$kode') ?? '{}'));
+  bahasa.value = daftarBahasa.containsKey(kode) ? kode : 'id';
+}
+
+String tr(String s) {
+  if (bahasa.value == 'id') return s;
+  final i = const ['en', 'ms', 'ar', 'es', 'zh'].indexOf(bahasa.value);
+  return (i >= 0 ? _kata[s]?[i] : _ai[s]) ?? s;
+}
+
+Future<void> _ganti(BuildContext context, String kode) async {
+  final p = await SharedPreferences.getInstance();
+  final perluAi = !const ['id', 'en', 'ms', 'ar', 'es', 'zh'].contains(kode);
+  if (perluAi && p.getString('kata_$kode') == null) {
+    if (!context.mounted) return;
+    showCupertinoDialog(
+        context: context,
+        builder: (_) => const CupertinoAlertDialog(
+            content: CupertinoActivityIndicator()));
+    try {
+      final asal = _kata.keys.toList();
+      final res = await Supabase.instance.client.functions.invoke('obrolan',
+          body: {'action': 'ui', 'lang': kode, 'text': jsonEncode(asal)});
+      final teks = res.data['hasil'] as String;
+      final hasil = jsonDecode(teks.substring(
+          teks.indexOf('['), teks.lastIndexOf(']') + 1)) as List;
+      if (hasil.length != asal.length) throw 'tidak lengkap';
+      await p.setString('kata_$kode',
+          jsonEncode(Map.fromIterables(asal, hasil.cast<String>())));
+      if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+    } catch (e) {
+      if (!context.mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+      showCupertinoDialog(
+          context: context,
+          barrierDismissible: true,
+          builder: (_) => CupertinoAlertDialog(
+              content: Text('Gagal menerjemahkan, coba lagi. $e')));
+      return;
+    }
+  }
+  _ai = Map<String, String>.from(jsonDecode(p.getString('kata_$kode') ?? '{}'));
+  await p.setString('bahasa', kode);
+  bahasa.value = kode;
+}
+
+void pilihBahasa(BuildContext context) => showCupertinoModalPopup(
+    context: context,
+    builder: (c) => CupertinoActionSheet(actions: [
+          for (final e in daftarBahasa.entries)
+            CupertinoActionSheetAction(
+                onPressed: () {
+                  Navigator.pop(c);
+                  _ganti(context, e.key);
+                },
+                child: Text(e.value)),
+        ]));
+
+const _kata = <String, List<String>>{
+  'Beranda': ['Home', 'Utama', 'الرئيسية', 'Inicio', '首页'],
+  'Status': ['Status', 'Status', 'الحالة', 'Estados', '动态'],
+  'Pengaturan': ['Settings', 'Tetapan', 'الإعدادات', 'Ajustes', '设置'],
+  'Bahasa': ['Language', 'Bahasa', 'اللغة', 'Idioma', '语言'],
+  'AKUN': ['ACCOUNT', 'AKAUN', 'الحساب', 'CUENTA', '账户'],
+  'PRIVASI & KEAMANAN': ['PRIVACY & SECURITY', 'PRIVASI & KESELAMATAN', 'الخصوصية والأمان', 'PRIVACIDAD Y SEGURIDAD', '隐私与安全'],
+  'Tampilkan centang biru': ['Show blue ticks', 'Papar tanda biru', 'إظهار العلامات الزرقاء', 'Mostrar ticks azules', '显示蓝色对勾'],
+  'Kalau dimatikan, orang yang kamu ajak chat cuma lihat centang abu-abu (terkirim), tidak tahu kamu sudah baca.': ['If off, people only see grey ticks and won\'t know you read their messages.', 'Jika dimatikan, orang lain hanya nampak tanda kelabu.', 'عند الإيقاف لن يعرف الآخرون أنك قرأت رسائلهم.', 'Si se desactiva, no sabrán que leíste sus mensajes.', '关闭后，对方不会知道你已读。'],
+  'AJAK TEMAN': ['INVITE FRIENDS', 'AJAK RAKAN', 'دعوة الأصدقاء', 'INVITAR AMIGOS', '邀请好友'],
+  'Bagikan aplikasi': ['Share app', 'Kongsi aplikasi', 'مشاركة التطبيق', 'Compartir app', '分享应用'],
+  'Keluar': ['Sign out', 'Log keluar', 'تسجيل الخروج', 'Cerrar sesión', '退出登录'],
+  'Nama kamu': ['Your name', 'Nama anda', 'اسمك', 'Tu nombre', '你的名字'],
+  'Nama': ['Name', 'Nama', 'الاسم', 'Nombre', '名字'],
+  'Simpan': ['Save', 'Simpan', 'حفظ', 'Guardar', '保存'],
+  'Batal': ['Cancel', 'Batal', 'إلغاء', 'Cancelar', '取消'],
+  'Simpan kontak': ['Save contact', 'Simpan kenalan', 'حفظ جهة الاتصال', 'Guardar contacto', '保存联系人'],
+  'Kamera': ['Camera', 'Kamera', 'الكاميرا', 'Cámara', '相机'],
+  'Galeri': ['Gallery', 'Galeri', 'المعرض', 'Galería', '相册'],
+  'Daftar, dapatkan nomor': ['Register, get a number', 'Daftar, dapatkan nombor', 'سجّل واحصل على رقم', 'Regístrate y obtén un número', '注册获取号码'],
+  '+ Nomor': ['+ Number', '+ Nombor', '+ رقم', '+ Número', '+ 号码'],
+  'Asisten AI • tanya apa saja': ['AI assistant • ask anything', 'Pembantu AI • tanya apa sahaja', 'مساعد ذكي • اسأل أي شيء', 'Asistente IA • pregunta lo que sea', 'AI 助手 • 随便问'],
+  'Tanya apa saja...': ['Ask anything...', 'Tanya apa sahaja...', 'اسأل أي شيء...', 'Pregunta lo que sea...', '随便问...'],
+  'Pesan': ['Message', 'Mesej', 'رسالة', 'Mensaje', '消息'],
+  'Salin': ['Copy', 'Salin', 'نسخ', 'Copiar', '复制'],
+  'Terjemahkan': ['Translate', 'Terjemah', 'ترجمة', 'Traducir', '翻译'],
+  'Terjemahan': ['Translation', 'Terjemahan', 'الترجمة', 'Traducción', '译文'],
+  'Tutup': ['Close', 'Tutup', 'إغلاق', 'Cerrar', '关闭'],
+  'Story dibagikan': ['Status shared', 'Status dikongsi', 'تمت المشاركة', 'Estado compartido', '动态已发布'],
+  'Tambah status': ['Add status', 'Tambah status', 'إضافة حالة', 'Añadir estado', '添加动态'],
+  'Hilang setelah 24 jam': ['Disappears after 24 hours', 'Hilang selepas 24 jam', 'تختفي بعد 24 ساعة', 'Desaparece en 24 horas', '24 小时后消失'],
+  'Status saya': ['My status', 'Status saya', 'حالتي', 'Mi estado', '我的动态'],
+  'Pengguna': ['User', 'Pengguna', 'مستخدم', 'Usuario', '用户'],
+  'Masuk dengan Google': ['Sign in with Google', 'Log masuk dengan Google', 'الدخول عبر Google', 'Entrar con Google', '使用 Google 登录'],
+  'Foto soalnya, pahami jawabannya.': ['Snap the question, understand the answer.', 'Ambil gambar soalan, fahami jawapan.', 'صوّر السؤال وافهم الإجابة.', 'Fotografía la pregunta y entiende la respuesta.', '拍下题目，看懂答案。'],
+  'Mau ngapain hari ini?': ['What will you do today?', 'Nak buat apa hari ini?', 'ماذا ستفعل اليوم؟', '¿Qué harás hoy?', '今天想做什么？'],
+  'Ada PR?': ['Got homework?', 'Ada kerja rumah?', 'لديك واجب؟', '¿Tienes tarea?', '有作业吗？'],
+  'Lagi mikir...': ['Thinking...', 'Sedang berfikir...', 'جارٍ التفكير...', 'Pensando...', '思考中...'],
+  'Jawaban muncul di sini.': ['The answer appears here.', 'Jawapan muncul di sini.', 'تظهر الإجابة هنا.', 'La respuesta aparece aquí.', '答案显示在这里。'],
+  'Tebak Kata': ['Word Guess', 'Teka Perkataan', 'خمّن الكلمة', 'Adivina la palabra', '猜词'],
+  'Tebak Gambar': ['Picture Guess', 'Teka Gambar', 'خمّن الصورة', 'Adivina la imagen', '看图猜词'],
+  'Baca emojinya': ['Read the emojis', 'Baca emojinya', 'اقرأ الرموز', 'Lee los emojis', '看表情猜'],
+  'Teka-teki ngeselin': ['Tricky riddles', 'Teka-teki mencabar', 'ألغاز محيّرة', 'Acertijos difíciles', '烧脑谜语'],
+  'Foto dan video': ['Photos and videos', 'Foto dan video', 'صور وفيديو', 'Fotos y videos', '照片和视频'],
+};
