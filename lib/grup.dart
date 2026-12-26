@@ -263,6 +263,7 @@ class _RoomGrupState extends State<RoomGrup> {
   Map<String, String?> foto = {};
   Balasan? balasan;
   final fokus = FocusNode();
+  List<Map<String, dynamic>> semuaPesan = [];
 
   String namaPengirim(String uid) => uid == db.auth.currentUser!.id
       ? tr('Kamu')
@@ -397,7 +398,9 @@ class _RoomGrupState extends State<RoomGrup> {
               child: StreamBuilder<List<Map<String, dynamic>>>(
                   stream: stream,
                   builder: (context, snap) {
-                    final isi = snap.data ?? <Map<String, dynamic>>[];
+                    // Saat koneksi putus sebentar, chat lama tetap tampil.
+                    if (snap.hasData) semuaPesan = snap.data!;
+                    final isi = semuaPesan;
                     if (snap.hasData) {
                       WidgetsBinding.instance.addPostFrameCallback((_) =>
                           tandaiSampai(
@@ -407,6 +410,11 @@ class _RoomGrupState extends State<RoomGrup> {
                         reverse: true,
                         padding: const EdgeInsets.all(12),
                         itemCount: isi.length,
+                        // Pesan lama tidak dibangun ulang saat ada pesan baru.
+                        findChildIndexCallback: (key) {
+                          final i = isi.indexWhere((p) => p['id'] == (key as ValueKey).value);
+                          return i < 0 ? null : i;
+                        },
                         itemBuilder: (_, i) {
                           final p = isi[i];
                           final aku = p['user_id'] == db.auth.currentUser!.id;
