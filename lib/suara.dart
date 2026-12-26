@@ -255,9 +255,9 @@ class _TombolSuaraState extends State<TombolSuara> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: aktif ? red : Colors.transparent),
+            color: aktif ? redDark : red),
         child: Icon(aktif ? CupertinoIcons.mic_fill : CupertinoIcons.mic,
-            color: aktif ? Colors.white : red),
+            color: Colors.white),
       ),
     );
   }
