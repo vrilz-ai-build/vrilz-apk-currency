@@ -9,6 +9,7 @@ import 'wallpaper.dart';
 import 'chat.dart';
 import 'kaca.dart';
 import 'main.dart';
+import 'stiker.dart';
 import 'suara.dart';
 import 'waktu.dart';
 
@@ -62,6 +63,8 @@ Widget isiPesan(Map<String, dynamic> p, bool aku, {Widget? bawah}) {
     return PemutarSuara(
         key: ValueKey(audio), path: audio, aku: aku, bawah: bawah);
   }
+  final file = p['file'] as String?;
+  if (file != null) return KartuFile(key: ValueKey(file), path: file, aku: aku);
   final foto = p['foto'] as String?;
   if (foto != null) return FotoChat(key: ValueKey(foto), path: foto);
   final gaya = TextStyle(color: aku ? Colors.white : ink);
@@ -382,6 +385,16 @@ class _RoomGrupState extends State<RoomGrup> {
     }
   }
 
+  Future<void> kirimFile(String path) => db.from('pesan_grup').insert({
+        'grup_id': widget.grup['id'],
+        'isi': '📄 ${path.split('/').last}',
+        'file': path
+      });
+
+  Future<void> kirimStiker(String path, String nama) =>
+      db.from('pesan_grup').insert(
+          {'grup_id': widget.grup['id'], 'isi': '💟 $nama', 'foto': path});
+
   @override
   void initState() {
     super.initState();
@@ -417,11 +430,12 @@ class _RoomGrupState extends State<RoomGrup> {
   Widget gelembung(Map<String, dynamic> p, bool aku) {
     final uid = p['user_id'] as String;
     final waktu = waktuPesan(p);
+    final stiker = adalahStiker(p);
     final kotak = Container(
       constraints: const BoxConstraints(maxWidth: 270),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-          color: aku ? red : Colors.white,
+          color: stiker ? Colors.transparent : aku ? red : Colors.white,
           borderRadius: BorderRadius.circular(16)),
       child: IntrinsicWidth(
         child: Column(
@@ -447,16 +461,20 @@ class _RoomGrupState extends State<RoomGrup> {
                                 style: const TextStyle(
                                     color: Colors.black45, fontSize: 11))),
                     ]),
-              kepalaPesan(p, aku, namaPengirim),
+              kepalaPesan(p, aku && !stiker, namaPengirim),
               isiPesan(p, aku,
                   bawah: p['audio'] != null ? jamPesan(p, aku) : null),
               if (waktu != null && p['audio'] == null)
-                Text(
-                    formatJam(waktu),
-                    textAlign: TextAlign.right,
-                    style: TextStyle(
-                        color: aku ? Colors.white70 : Colors.black45,
-                        fontSize: 10)),
+                Align(
+                    alignment: Alignment.centerRight,
+                    child: labelStiker(
+                        stiker,
+                        Text(formatJam(waktu),
+                            style: TextStyle(
+                                color: aku || stiker
+                                    ? Colors.white70
+                                    : Colors.black45,
+                                fontSize: 10)))),
             ]),
       ),
     );
@@ -510,11 +528,9 @@ class _RoomGrupState extends State<RoomGrup> {
                   onPressed: info,
                   icon: const Icon(CupertinoIcons.info_circle)),
             ]),
-        body: SafeArea(
-          top: false,
-          child: Column(children: [
-            Expanded(
-              child: StreamBuilder<List<Map<String, dynamic>>>(
+        resizeToAvoidBottomInset: false,
+        extendBody: true,
+        body: StreamBuilder<List<Map<String, dynamic>>>(
                   stream: stream,
                   builder: (context, snap) {
                     // Saat koneksi putus sebentar, chat lama tetap tampil.
@@ -531,7 +547,10 @@ class _RoomGrupState extends State<RoomGrup> {
                     return ListView.builder(
                         reverse: true,
                         padding: EdgeInsets.fromLTRB(
-                            12, MediaQuery.paddingOf(context).top + 8, 12, 12),
+                            12,
+                            MediaQuery.paddingOf(context).top + 8,
+                            12,
+                            MediaQuery.paddingOf(context).bottom + 12),
                         itemCount: isi.length,
                         // Pesan lama tidak dibangun ulang saat ada pesan baru.
                         findChildIndexCallback: (key) {
@@ -559,7 +578,7 @@ class _RoomGrupState extends State<RoomGrup> {
                               child: denganTanggal(isi, i, baris));
                         });
                   }),
-            ),
+        bottomNavigationBar: bawahChat(context, [
             if (balasan != null)
               barBalas(balasan!, namaPengirim(balasan!.dari),
                   () => setState(() => balasan = null)),
@@ -567,11 +586,13 @@ class _RoomGrupState extends State<RoomGrup> {
                 teks: teks,
                 fokus: fokus,
                 petunjuk: tr('Pesan'),
+                tambah: TombolTambah(
+                    kirimFoto: kirimFoto, kirimFile: kirimFile),
+                stiker: () => pilihStiker(context, kirimStiker),
                 kamera: TombolFoto(kirim: kirimFoto),
                 mikrofon: TombolSuara(kirim: kirimSuara),
                 kirim: kirim),
-          ]),
-        ),
+        ]),
       ));
 }
 
