@@ -1,5 +1,7 @@
 import 'dart:ui';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 BoxDecoration hiasanKaca([double r = 24]) => BoxDecoration(
       gradient: LinearGradient(
@@ -126,3 +128,133 @@ class NavKaca extends StatelessWidget {
         ),
       );
 }
+
+const _merah = Color(0xFFC8102E);
+
+/// Kaca cair: latar di belakangnya diburamkan, dengan kilau di tepinya.
+Widget kacaCair({required Widget child, double r = 30}) => DecoratedBox(
+      decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(r),
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x1F000000), blurRadius: 18, offset: Offset(0, 6))
+          ]),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(r),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Container(
+            decoration: BoxDecoration(
+                gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Colors.white.withAlpha(190),
+                      Colors.white.withAlpha(80),
+                      Colors.white.withAlpha(150),
+                    ]),
+                borderRadius: BorderRadius.circular(r),
+                border: Border.all(color: Colors.white.withAlpha(230))),
+            child: Material(type: MaterialType.transparency, child: child),
+          ),
+        ),
+      ),
+    );
+
+/// Header chat melayang: tombol kembali, kapsul foto + nama, dan aksi.
+PreferredSizeWidget headerKaca(BuildContext context,
+        {required Widget foto,
+        required String nama,
+        VoidCallback? onTap,
+        List<Widget> aksi = const []}) =>
+    PreferredSize(
+      preferredSize: const Size.fromHeight(64),
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.dark,
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+            child: Row(children: [
+              kacaCair(
+                  child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: IconButton(
+                          onPressed: () => Navigator.maybePop(context),
+                          icon: const Icon(CupertinoIcons.back)))),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  // Kapsul hanya selebar nama, tidak memanjang.
+                  child: kacaCair(
+                    child: InkWell(
+                      onTap: onTap,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(6, 6, 16, 6),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          foto,
+                          const SizedBox(width: 10),
+                          Flexible(
+                              child: Text(nama,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w700))),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (aksi.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                kacaCair(
+                    child: SizedBox(
+                        height: 48,
+                        child: Row(
+                            mainAxisSize: MainAxisSize.min, children: aksi))),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+
+/// Kolom kirim pesan bergaya liquid glass.
+Widget inputKaca(
+        {required TextEditingController teks,
+        required FocusNode fokus,
+        required String petunjuk,
+        required Widget kamera,
+        required VoidCallback kirim}) =>
+    Padding(
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Expanded(
+          child: kacaCair(
+            child: CupertinoTextField(
+                controller: teks,
+                focusNode: fokus,
+                placeholder: petunjuk,
+                decoration: null,
+                minLines: 1,
+                maxLines: 5,
+                suffix: kamera,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14)),
+          ),
+        ),
+        const SizedBox(width: 8),
+        kacaCair(
+            child: SizedBox(
+                width: 48,
+                height: 48,
+                child: IconButton(
+                    onPressed: kirim,
+                    icon: const Icon(CupertinoIcons.arrow_up,
+                        color: _merah)))),
+      ]),
+    );
