@@ -131,33 +131,27 @@ class NavKaca extends StatelessWidget {
 
 const _merah = Color(0xFFC8102E);
 
-/// Kaca cair: latar di belakangnya diburamkan, dengan kilau di tepinya.
+/// Kaca tiruan: tanpa BackdropFilter. Blur asli dihitung ulang tiap frame
+/// dan bikin chat patah-patah, jadi cukup gradasi putih dengan kilau di tepi.
 Widget kacaCair({required Widget child, double r = 30}) => DecoratedBox(
       decoration: BoxDecoration(
+          gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Colors.white.withAlpha(245),
+                Colors.white.withAlpha(215),
+                Colors.white.withAlpha(235),
+              ]),
           borderRadius: BorderRadius.circular(r),
+          border: Border.all(color: Colors.white),
           boxShadow: const [
             BoxShadow(
-                color: Color(0x1F000000), blurRadius: 18, offset: Offset(0, 6))
+                color: Color(0x1F000000), blurRadius: 12, offset: Offset(0, 4))
           ]),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(r),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: Container(
-            decoration: BoxDecoration(
-                gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Colors.white.withAlpha(190),
-                      Colors.white.withAlpha(80),
-                      Colors.white.withAlpha(150),
-                    ]),
-                borderRadius: BorderRadius.circular(r),
-                border: Border.all(color: Colors.white.withAlpha(230))),
-            child: Material(type: MaterialType.transparency, child: child),
-          ),
-        ),
+        child: Material(type: MaterialType.transparency, child: child),
       ),
     );
 
@@ -171,8 +165,7 @@ PreferredSizeWidget headerKaca(BuildContext context,
       preferredSize: const Size.fromHeight(64),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.dark,
-        // Header buram yang memudar: banyak lapis blur tipis bertingkat, jadi
-        // tidak ada satu tepi tegas. Makin ke atas makin buram.
+        // Header memudar pakai gradasi saja, tanpa lapisan blur.
         child: Stack(clipBehavior: Clip.none, children: [
           Positioned(
             left: 0,
@@ -180,39 +173,20 @@ PreferredSizeWidget headerKaca(BuildContext context,
             top: 0,
             bottom: -18,
             child: IgnorePointer(
-              child: Stack(fit: StackFit.expand, children: [
-                for (var i = 0; i < 10; i++)
-                  Align(
-                    alignment: Alignment.topCenter,
-                    child: FractionallySizedBox(
-                      widthFactor: 1,
-                      heightFactor: 1 - i * 0.07,
-                      child: ClipRect(
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(
-                              sigmaX: 0.5 + i * 0.35,
-                              sigmaY: 0.5 + i * 0.35,
-                              tileMode: TileMode.clamp),
-                          child: const SizedBox.expand(),
-                        ),
-                      ),
-                    ),
-                  ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.white.withAlpha(190),
-                        Colors.white.withAlpha(120),
-                        Colors.white.withAlpha(0),
-                      ],
-                      stops: const [0, 0.6, 1],
-                    ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.white.withAlpha(235),
+                      Colors.white.withAlpha(180),
+                      Colors.white.withAlpha(0),
+                    ],
+                    stops: const [0, 0.6, 1],
                   ),
                 ),
-              ]),
+              ),
             ),
           ),
           SafeArea(
