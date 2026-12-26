@@ -235,6 +235,8 @@ class _DaftarGrupState extends State<DaftarGrup> {
                 key: ValueKey(g['id']),
                 grup: g,
                 hanyaBelum: widget.hanyaBelum,
+                pin: widget.disemat,
+                favorit: widget.favorit.contains('g_${g['id']}'),
                 tahan: () => widget.tahan('g_${g['id']}')),
       ]);
 }
@@ -245,9 +247,11 @@ class BarisGrup extends StatefulWidget {
       {super.key,
       required this.grup,
       required this.hanyaBelum,
+      required this.pin,
+      required this.favorit,
       required this.tahan});
   final Map<String, dynamic> grup;
-  final bool hanyaBelum;
+  final bool hanyaBelum, pin, favorit;
   final VoidCallback tahan;
   @override
   State<BarisGrup> createState() => _BarisGrupState();
@@ -292,7 +296,10 @@ class _BarisGrupState extends State<BarisGrup> {
                 title: Text(g['nama']),
                 subtitle: Text(g['deskripsi'],
                     maxLines: 1, overflow: TextOverflow.ellipsis),
-                trailing: n > 0 ? angkaBelum(n) : null,
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (n > 0) angkaBelum(n),
+                  ...tandaChat(widget.pin, widget.favorit),
+                ]),
                 onTap: () => Navigator.push(context,
                     CupertinoPageRoute(builder: (_) => RoomGrup(grup: g))),
               );
