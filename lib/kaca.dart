@@ -171,24 +171,48 @@ PreferredSizeWidget headerKaca(BuildContext context,
       preferredSize: const Size.fromHeight(64),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.dark,
-        // Tanpa blur kotak: hanya kabut tipis yang memudar, tidak ada garis tepi.
-        child: Stack(children: [
-          Positioned.fill(
+        // Header buram yang memudar: banyak lapis blur tipis bertingkat, jadi
+        // tidak ada satu tepi tegas. Makin ke atas makin buram.
+        child: Stack(clipBehavior: Clip.none, children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            bottom: -18,
             child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.white.withAlpha(150),
-                      Colors.white.withAlpha(70),
-                      Colors.white.withAlpha(0),
-                    ],
-                    stops: const [0, 0.55, 1],
+              child: Stack(fit: StackFit.expand, children: [
+                for (var i = 0; i < 10; i++)
+                  Align(
+                    alignment: Alignment.topCenter,
+                    child: FractionallySizedBox(
+                      widthFactor: 1,
+                      heightFactor: 1 - i * 0.07,
+                      child: ClipRect(
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(
+                              sigmaX: 0.5 + i * 0.35,
+                              sigmaY: 0.5 + i * 0.35,
+                              tileMode: TileMode.clamp),
+                          child: const SizedBox.expand(),
+                        ),
+                      ),
+                    ),
+                  ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.white.withAlpha(190),
+                        Colors.white.withAlpha(120),
+                        Colors.white.withAlpha(0),
+                      ],
+                      stops: const [0, 0.6, 1],
+                    ),
                   ),
                 ),
-              ),
+              ]),
             ),
           ),
           SafeArea(
