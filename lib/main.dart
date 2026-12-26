@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:quick_actions/quick_actions.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'bahasa.dart';
 import 'chat.dart';
 import 'hd.dart';
 
@@ -42,7 +43,14 @@ const supabaseAnonKey = String.fromEnvironment('SUPABASE_KEY');
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
-  runApp(MaterialApp(
+  await muatBahasa();
+  runApp(ValueListenableBuilder(
+      valueListenable: bahasa,
+      builder: (_, kode, __) => MaterialApp(
+      key: ValueKey(kode),
+      builder: (_, child) => Directionality(
+          textDirection: kananKeKiri.contains(kode) ? TextDirection.rtl : TextDirection.ltr,
+          child: child!),
       title: 'VrilzzSert',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
@@ -62,7 +70,7 @@ Future<void> main() async {
         )),
       ),
       home: const AuthGate(),
-    ));
+    )));
 }
 
 // belum login -> halaman login, sudah login -> halaman utama
@@ -111,14 +119,14 @@ class Login extends StatelessWidget {
                     style: TextStyle(
                         fontSize: 34, fontWeight: FontWeight.w800, color: ink)),
                 const SizedBox(height: 8),
-                const Text('Foto soalnya, pahami jawabannya.',
+                Text(tr('Foto soalnya, pahami jawabannya.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 16, color: Colors.black54)),
                 const Spacer(),
                 FilledButton.icon(
                   onPressed: () => login(context),
                   icon: const Icon(Icons.login_rounded),
-                  label: const Text('Masuk dengan Google'),
+                  label: Text(tr('Masuk dengan Google')),
                 ),
               ],
             ),
@@ -161,7 +169,7 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> {
   final user = Supabase.instance.client.auth.currentUser;
   Map<String, dynamic>? profil;
-  String get nama => profil?['nama'] as String? ?? 'Pengguna';
+  String get nama => profil?['nama'] as String? ?? tr('Pengguna');
   String get email => user?.email ?? '';
   String? get foto => profil?['foto'] == null ? null : urlFoto(profil!['foto'], 'avatars');
 
@@ -194,11 +202,11 @@ class _HomeState extends State<Home> {
   List<(String, String, IconData, Widget)> get fitur => [
         ('Scan Soal', 'Foto, langsung dijawab', Icons.document_scanner_rounded,
             const ScanPage()),
-        ('Tebak Kata', 'Teka-teki ngeselin', Icons.psychology_rounded,
-            const Game(title: 'Tebak Kata', soal: tebakKata)),
-        ('Tebak Gambar', 'Baca emojinya', Icons.emoji_emotions_rounded,
-            const Game(title: 'Tebak Gambar', soal: tebakGambar)),
-        ('HD-in', 'Foto dan video', Icons.hd_rounded,
+        (tr('Tebak Kata'), tr('Teka-teki ngeselin'), Icons.psychology_rounded,
+            Game(title: tr('Tebak Kata'), soal: tebakKata)),
+        (tr('Tebak Gambar'), tr('Baca emojinya'), Icons.emoji_emotions_rounded,
+            Game(title: tr('Tebak Gambar'), soal: tebakGambar)),
+        ('HD-in', tr('Foto dan video'), Icons.hd_rounded,
             halaman('HD-in', const HdPage())),
       ];
 
@@ -222,7 +230,7 @@ class _HomeState extends State<Home> {
           const Divider(),
           ListTile(
             leading: const Icon(Icons.logout_rounded),
-            title: const Text('Keluar'),
+            title: Text(tr('Keluar')),
             onTap: () => Supabase.instance.client.auth.signOut(),
           ),
         ]),
@@ -283,9 +291,9 @@ class _HomeState extends State<Home> {
               ),
             ]),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(20, 24, 20, 12),
-            child: Text('Mau ngapain hari ini?',
+            child: Text(tr('Mau ngapain hari ini?'),
                 style: TextStyle(
                     fontSize: 18, fontWeight: FontWeight.w800, color: ink)),
           ),
@@ -356,7 +364,7 @@ class _ScanPageState extends State<ScanPage> {
   }
 
   Widget isi() => ListView(padding: const EdgeInsets.all(20), children: [
-        banner('Ada PR?', 'Foto soalnya, pahami jawabannya.',
+        banner(tr('Ada PR?'), tr('Foto soalnya, pahami jawabannya.'),
             Icons.auto_awesome_rounded),
         const SizedBox(height: 16),
         Row(children: [
@@ -364,7 +372,7 @@ class _ScanPageState extends State<ScanPage> {
             child: FilledButton.icon(
               onPressed: busy ? null : () => scan(ImageSource.camera),
               icon: const Icon(Icons.camera_alt_rounded),
-              label: const Text('Kamera'),
+              label: Text(tr('Kamera')),
             ),
           ),
           const SizedBox(width: 12),
@@ -372,7 +380,7 @@ class _ScanPageState extends State<ScanPage> {
             child: FilledButton.tonalIcon(
               onPressed: busy ? null : () => scan(ImageSource.gallery),
               icon: const Icon(Icons.photo_library_rounded),
-              label: const Text('Galeri'),
+              label: Text(tr('Galeri')),
             ),
           ),
         ]),
@@ -381,13 +389,13 @@ class _ScanPageState extends State<ScanPage> {
           padding: const EdgeInsets.all(22),
           decoration: card(),
           child: busy
-              ? const Column(children: [
+              ? Column(children: [
                   CircularProgressIndicator(),
                   SizedBox(height: 12),
-                  Text('Lagi mikir...'),
+                  Text(tr('Lagi mikir...')),
                 ])
               : SelectableText(
-                  answer.isEmpty ? 'Jawaban muncul di sini.' : answer,
+                  answer.isEmpty ? tr('Jawaban muncul di sini.') : answer,
                   style:
                       const TextStyle(fontSize: 16, height: 1.6, color: ink)),
         ),
