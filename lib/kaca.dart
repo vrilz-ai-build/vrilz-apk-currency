@@ -360,6 +360,7 @@ PreferredSizeWidget headerKaca(BuildContext context,
         {required Widget foto,
         required String nama,
         VoidCallback? onTap,
+        bool centang = false,
         List<Widget> aksi = const []}) =>
     PreferredSize(
       preferredSize: const Size.fromHeight(64),
@@ -430,6 +431,10 @@ PreferredSizeWidget headerKaca(BuildContext context,
                                   style: const TextStyle(
                                       fontSize: 17,
                                       fontWeight: FontWeight.w700))),
+                          if (centang) ...const [
+                            SizedBox(width: 4),
+                            Icon(Icons.verified, color: Colors.blue, size: 17),
+                          ],
                         ]),
                       ),
                     ),
