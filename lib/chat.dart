@@ -1780,8 +1780,6 @@ class _PengaturanState extends State<Pengaturan> implements Segar {
               backgroundColor: Colors.transparent,
               decoration: hiasanKaca(20),
               header: Text(tr('PRIVASI & KEAMANAN')),
-              footer: Text(
-                  tr('Kalau dimatikan, orang yang kamu ajak chat cuma lihat centang abu-abu (terkirim), tidak tahu kamu sudah baca.')),
               children: [
                 CupertinoListTile(
                     title: Text(tr('Tampilkan centang biru')),
