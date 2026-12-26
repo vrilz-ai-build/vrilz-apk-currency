@@ -49,7 +49,7 @@ Future<void> gabungGrup(BuildContext context, String link) async {
     ubahGrup.value++;
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Berhasil gabung, cek halaman Chat')));
+          notifKaca('Berhasil gabung, cek halaman Chat'));
     }
   } catch (e) {
     if (context.mounted) pesanError(context, e);
@@ -712,7 +712,7 @@ class _InfoGrupState extends State<InfoGrup> {
           onTap: () {
             Clipboard.setData(ClipboardData(text: link));
             ScaffoldMessenger.of(context)
-                .showSnackBar(const SnackBar(content: Text('Link disalin')));
+                .showSnackBar(notifKaca('Link disalin'));
           },
         ),
         ListTile(
