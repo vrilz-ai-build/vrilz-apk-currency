@@ -504,6 +504,83 @@ class _LihatCeritaState extends State<LihatCerita> {
       );
 }
 
+/// Tombol kamera di dalam kolom pesan: pilih, unggah, lalu kirim.
+class TombolFoto extends StatefulWidget {
+  const TombolFoto({super.key, required this.kirim});
+  final Future<void> Function(String path) kirim;
+  @override
+  State<TombolFoto> createState() => _TombolFotoState();
+}
+
+class _TombolFotoState extends State<TombolFoto> {
+  bool sibuk = false;
+
+  Future<void> pilih() async {
+    try {
+      final file = await pilihFoto(context);
+      if (file == null || !mounted) return;
+      setState(() => sibuk = true);
+      final path =
+          await unggah('chat', file).timeout(const Duration(seconds: 60));
+      await widget.kirim(path!);
+    } catch (e) {
+      if (mounted) pesanError(context, e);
+    } finally {
+      if (mounted) setState(() => sibuk = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => sibuk
+      ? const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 14),
+          child: CupertinoActivityIndicator())
+      : IconButton(
+          onPressed: pilih, icon: const Icon(CupertinoIcons.camera, color: red));
+}
+
+/// Foto di dalam gelembung chat (bucket privat, pakai link sementara).
+class FotoChat extends StatefulWidget {
+  const FotoChat({super.key, required this.path});
+  final String path;
+  @override
+  State<FotoChat> createState() => _FotoChatState();
+}
+
+class _FotoChatState extends State<FotoChat> {
+  late final url = db.storage.from('chat').createSignedUrl(widget.path, 3600);
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 220,
+        height: 220,
+        child: FutureBuilder<String>(
+          future: url,
+          builder: (context, snap) {
+            if (snap.hasError) return const Icon(Icons.broken_image_outlined);
+            if (!snap.hasData) return const CupertinoActivityIndicator();
+            return GestureDetector(
+              onTap: () => Navigator.push(
+                  context,
+                  CupertinoPageRoute(
+                      builder: (_) => Scaffold(
+                            backgroundColor: Colors.black,
+                            appBar: AppBar(
+                                backgroundColor: Colors.black,
+                                foregroundColor: Colors.white),
+                            body: Center(
+                                child: InteractiveViewer(
+                                    child: Image.network(snap.data!))),
+                          ))),
+              child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.network(snap.data!, fit: BoxFit.cover)),
+            );
+          },
+        ),
+      );
+}
+
 class Room extends StatefulWidget {
   const Room(
       {super.key, required this.saya, required this.dia, required this.nama});
@@ -548,6 +625,9 @@ class _RoomState extends State<Room> {
       if (mounted) pesanError(context, e);
     }
   }
+
+  Future<void> kirimFoto(String path) => db.from('pesan').insert(
+      {'dari': widget.saya, 'ke': widget.dia, 'isi': '📷 Foto', 'foto': path});
 
   Future<void> terjemahkan(String isi) async {
     showCupertinoDialog(
@@ -636,11 +716,7 @@ class _RoomState extends State<Room> {
                                     crossAxisAlignment: CrossAxisAlignment.end,
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Text(p['isi'],
-                                          style: TextStyle(
-                                              color: aku ? Colors.white : ink)),
-                                      if ((p['isi'] as String).contains(awalanLink))
-                                        tombolGabung(context, p['isi']),
+                                      isiPesan(p, aku),
                                       if (aku)
                                         Padding(
                                           padding: const EdgeInsets.only(top: 3),
@@ -667,6 +743,7 @@ class _RoomState extends State<Room> {
                     child: CupertinoTextField(
                         controller: teks,
                         placeholder: tr('Pesan'),
+                        suffix: TombolFoto(kirim: kirimFoto),
                         padding: const EdgeInsets.all(14),
                         onSubmitted: (_) => kirim())),
                 IconButton.filled(
