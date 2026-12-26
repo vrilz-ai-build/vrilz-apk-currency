@@ -122,7 +122,7 @@ class Login extends StatelessWidget {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Login gagal: $e')));
+            .showSnackBar(notifKaca('Login gagal: $e'));
       }
     }
   }
@@ -401,7 +401,7 @@ class UbotPage extends StatelessWidget {
             borderRadius: BorderRadius.circular(24),
             onTap: () => ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()
-              ..showSnackBar(SnackBar(content: Text('$judul segera hadir'))),
+              ..showSnackBar(notifKaca('$judul segera hadir')),
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(
