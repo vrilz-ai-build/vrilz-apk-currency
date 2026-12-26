@@ -18,6 +18,7 @@ import 'grup.dart';
 import 'kaca.dart';
 import 'main.dart';
 import 'suara.dart';
+import 'waktu.dart';
 
 SupabaseClient get db => Supabase.instance.client;
 const idAi = '__ai__';
@@ -50,14 +51,13 @@ void pesanError(BuildContext c, Object e) {
       content: Text(e is PostgrestException ? e.message : 'Gagal: $e')));
 }
 
-/// Jam kirim kecil di bawah pesan suara, misalnya 19.10.
+/// Jam kirim kecil di bawah pesan, misalnya 19.10.
 Widget jamPesan(Map<String, dynamic> p, bool aku) {
-  final w = DateTime.tryParse('${p['dibuat'] ?? p['created_at']}')?.toLocal();
+  final w = waktuPesan(p);
   if (w == null) return const SizedBox.shrink();
   return Padding(
     padding: const EdgeInsets.only(right: 4),
-    child: Text(
-        '${w.hour.toString().padLeft(2, '0')}.${w.minute.toString().padLeft(2, '0')}',
+    child: Text(formatJam(w),
         style: TextStyle(
             color: aku ? Colors.white70 : Colors.black45, fontSize: 10)),
   );
@@ -1209,10 +1209,16 @@ class _RoomState extends State<Room> {
                                                 jamPesan(p, aku),
                                                 if (aku) tanda,
                                               ])),
-                                      if (aku && p['audio'] == null) tanda,
+                                      if (p['audio'] == null)
+                                        Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              jamPesan(p, aku),
+                                              if (aku) tanda,
+                                            ]),
                                     ]),
                               );
-                          return geserBalas(
+                          final baris = geserBalas(
                             key: ValueKey(p['id']),
                             balas: () => balas(p),
                             child: Align(
@@ -1229,6 +1235,9 @@ class _RoomState extends State<Room> {
                               child: denganReaksi(p, aku, kotak),
                             ),
                           ));
+                          return KeyedSubtree(
+                              key: ValueKey(p['id']),
+                              child: denganTanggal(isi, i, baris));
                         });
                   }),
             ),
@@ -1323,7 +1332,12 @@ class _RoomAiState extends State<RoomAi> {
     final b64 = foto == null ? null : base64Encode(foto!);
     teks.clear();
     setState(() {
-      pesan.insert(0, {'aku': true, 'teks': isi, if (b64 != null) 'foto': b64});
+      pesan.insert(0, {
+        'aku': true,
+        'teks': isi,
+        'waktu': DateTime.now().toIso8601String(),
+        if (b64 != null) 'foto': b64
+      });
       foto = null;
       busy = true;
     });
@@ -1334,9 +1348,17 @@ class _RoomAiState extends State<RoomAi> {
         'text': isi,
         if (b64 != null) 'image': 'data:image/jpeg;base64,$b64',
       });
-      pesan.insert(0, {'aku': false, 'teks': res.data['hasil'] ?? '...'});
+      pesan.insert(0, {
+        'aku': false,
+        'teks': res.data['hasil'] ?? '...',
+        'waktu': DateTime.now().toIso8601String()
+      });
     } catch (e) {
-      pesan.insert(0, {'aku': false, 'teks': 'Gagal: $e'});
+      pesan.insert(0, {
+        'aku': false,
+        'teks': 'Gagal: $e',
+        'waktu': DateTime.now().toIso8601String()
+      });
     }
     await simpan();
     if (mounted) setState(() => busy = false);
@@ -1379,7 +1401,7 @@ class _RoomAiState extends State<RoomAi> {
                     final p = pesan[busy ? i - 1 : i];
                     final aku = p['aku'] as bool;
                     final isi = p['teks'] as String;
-                    return Align(
+                    final gelembung = Align(
                       alignment:
                           aku ? Alignment.centerRight : Alignment.centerLeft,
                       child: Container(
@@ -1406,9 +1428,11 @@ class _RoomAiState extends State<RoomAi> {
                                 Text(isi,
                                     style: TextStyle(
                                         color: aku ? Colors.white : ink)),
+                              jamPesan(p, aku),
                             ]),
                       ),
                     );
+                    return denganTanggal(pesan, busy ? i - 1 : i, gelembung);
                   }),
             ),
             Padding(
