@@ -594,7 +594,16 @@ class FotoChat extends StatefulWidget {
 }
 
 class _FotoChatState extends State<FotoChat> {
-  late final url = db.storage.from('chat').createSignedUrl(widget.path, 3600);
+  // Link foto diingat supaya foto tidak dimuat ulang terus.
+  static final _link = <String, Future<String>>{};
+  late final url = _link.putIfAbsent(widget.path, () async {
+    try {
+      return await db.storage.from('chat').createSignedUrl(widget.path, 86400);
+    } catch (_) {
+      _link.remove(widget.path); // gagal: coba lagi nanti
+      rethrow;
+    }
+  });
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -620,7 +629,8 @@ class _FotoChatState extends State<FotoChat> {
                           ))),
               child: ClipRRect(
                   borderRadius: BorderRadius.circular(14),
-                  child: Image.network(snap.data!, fit: BoxFit.cover)),
+                  child: Image.network(snap.data!,
+                      fit: BoxFit.cover, gaplessPlayback: true)),
             );
           },
         ),
@@ -645,6 +655,7 @@ class _RoomState extends State<Room> {
   bool centangBiruSaya = false; // tunggu profil dimuat
   Balasan? balasan;
   final fokus = FocusNode();
+  List<Map<String, dynamic>> semuaPesan = [];
 
   String namaPengirim(String dari) =>
       dari == widget.saya ? tr('Kamu') : widget.nama;
@@ -725,8 +736,10 @@ class _RoomState extends State<Room> {
               child: StreamBuilder<List<Map<String, dynamic>>>(
                   stream: stream,
                   builder: (context, snap) {
+                    // Saat koneksi putus sebentar, chat lama tetap tampil.
+                    if (snap.hasData) semuaPesan = snap.data!;
                     final isi = [
-                      for (final p in snap.data ?? <Map<String, dynamic>>[])
+                      for (final p in semuaPesan)
                         if ((p['dari'] == widget.saya &&
                                 p['ke'] == widget.dia) ||
                             (p['dari'] == widget.dia && p['ke'] == widget.saya))
@@ -743,6 +756,11 @@ class _RoomState extends State<Room> {
                         reverse: true,
                         padding: const EdgeInsets.all(12),
                         itemCount: isi.length,
+                        // Pesan lama tidak dibangun ulang saat ada pesan baru.
+                        findChildIndexCallback: (key) {
+                          final i = isi.indexWhere((p) => p['id'] == (key as ValueKey).value);
+                          return i < 0 ? null : i;
+                        },
                         itemBuilder: (_, i) {
                           final p = isi[i];
                           final aku = p['dari'] == widget.saya;
