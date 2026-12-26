@@ -12,6 +12,13 @@ jobs:
       - run: flutter create --platforms=android --project-name scan_soal .
       - name: Nama aplikasi
         run: sed -i 's|android:label="[^"]*"|android:label="VrilzzSert"|' android/app/src/main/AndroidManifest.xml
+      - name: Logo aplikasi
+        run: |
+          res=android/app/src/main/res
+          for d in $res/mipmap-*; do cp logo.png $d/ic_launcher.png; done
+          mkdir -p $res/drawable-xxxhdpi $res/mipmap-anydpi-v26
+          cp logo.png $res/drawable-xxxhdpi/ic_logo.png
+          echo '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@android:color/black"/><foreground android:drawable="@drawable/ic_logo"/></adaptive-icon>' > $res/mipmap-anydpi-v26/ic_launcher.xml
       - name: Izin internet
         run: sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>\n    <application|' android/app/src/main/AndroidManifest.xml
       - name: Pengaman Android
