@@ -93,6 +93,32 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   static int tab = 0;
+  StreamSubscription<List<Map<String, dynamic>>>? penerima;
+
+  // Selama aplikasi terbuka, pesan yang masuk ditandai sudah sampai.
+  @override
+  void initState() {
+    super.initState();
+    penerima = db
+        .from('pesan')
+        .stream(primaryKey: ['id'])
+        .order('id', ascending: false)
+        .limit(500)
+        .listen((isi) async {
+      if (!isi.any((p) => p['diterima'] == null)) return;
+      try {
+        await db.rpc('tandai_diterima');
+      } catch (e) {
+        debugPrint('Gagal menandai diterima: $e');
+      }
+    }, onError: (_) {});
+  }
+
+  @override
+  void dispose() {
+    penerima?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Latar(
@@ -616,7 +642,7 @@ class _RoomState extends State<Room> {
       .stream(primaryKey: ['id'])
       .order('id', ascending: false)
       .limit(500);
-  bool centangBiruSaya = true;
+  bool centangBiruSaya = false; // tunggu profil dimuat
   Balasan? balasan;
   final fokus = FocusNode();
 
@@ -636,9 +662,12 @@ class _RoomState extends State<Room> {
 
   Future<void> tandaiDibaca(List<Map<String, dynamic>> isi) async {
     if (!centangBiruSaya) return;
-    final belum = isi.where((p) => p['ke'] == widget.saya && p['dibaca'] == null);
-    for (final p in belum) {
-      db.from('pesan').update({'dibaca': DateTime.now().toIso8601String()}).eq('id', p['id']);
+    if (!isi.any((p) => p['ke'] == widget.saya && p['dibaca'] == null)) return;
+    try {
+      await db.rpc('tandai_dibaca',
+          params: {'pengirim': widget.dia, 'penerima': widget.saya});
+    } catch (e) {
+      debugPrint('Gagal menandai dibaca: $e');
     }
   }
 
@@ -718,6 +747,7 @@ class _RoomState extends State<Room> {
                           final p = isi[i];
                           final aku = p['dari'] == widget.saya;
                           final dibaca = p['dibaca'] != null;
+                          final sampai = dibaca || p['diterima'] != null;
                           return geserBalas(
                             key: ValueKey(p['id']),
                             balas: () => balas(p),
@@ -747,7 +777,7 @@ class _RoomState extends State<Room> {
                                         Padding(
                                           padding: const EdgeInsets.only(top: 3),
                                           child: Icon(
-                                              dibaca && centangBiruSaya
+                                              sampai
                                                   ? Icons.done_all
                                                   : Icons.done,
                                               size: 15,
