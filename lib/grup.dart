@@ -447,24 +447,21 @@ class _RoomGrupState extends State<RoomGrup> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xFFF7F1F2),
-        appBar: AppBar(
-            title: GestureDetector(
-              onTap: info,
-              child: Row(children: [
-                fotoBulat(fotoGrup, 18),
-                const SizedBox(width: 10),
-                Expanded(
-                    child: Text(widget.grup['nama'],
-                        overflow: TextOverflow.ellipsis)),
-              ]),
-            ),
-            actions: [
-          IconButton(
-              onPressed: info, icon: const Icon(CupertinoIcons.info_circle)),
-        ]),
+  Widget build(BuildContext context) => Latar(
+        child: Scaffold(
+        backgroundColor: Colors.transparent,
+        extendBodyBehindAppBar: true,
+        appBar: headerKaca(context,
+            foto: fotoBulat(fotoGrup, 18),
+            nama: widget.grup['nama'],
+            onTap: info,
+            aksi: [
+              IconButton(
+                  onPressed: info,
+                  icon: const Icon(CupertinoIcons.info_circle)),
+            ]),
         body: SafeArea(
+          top: false,
           child: Column(children: [
             Expanded(
               child: StreamBuilder<List<Map<String, dynamic>>>(
@@ -480,7 +477,8 @@ class _RoomGrupState extends State<RoomGrup> {
                     }
                     return ListView.builder(
                         reverse: true,
-                        padding: const EdgeInsets.all(12),
+                        padding: EdgeInsets.fromLTRB(
+                            12, MediaQuery.paddingOf(context).top + 8, 12, 12),
                         itemCount: isi.length,
                         // Pesan lama tidak dibangun ulang saat ada pesan baru.
                         findChildIndexCallback: (key) {
@@ -508,23 +506,13 @@ class _RoomGrupState extends State<RoomGrup> {
             if (balasan != null)
               barBalas(balasan!, namaPengirim(balasan!.dari),
                   () => setState(() => balasan = null)),
-            Padding(
-              padding: const EdgeInsets.all(10),
-              child: Row(children: [
-                Expanded(
-                    child: CupertinoTextField(
-                        controller: teks,
-                        focusNode: fokus,
-                        placeholder: tr('Pesan'),
-                        suffix: TombolFoto(kirim: kirimFoto),
-                        padding: const EdgeInsets.all(14),
-                        onSubmitted: (_) => kirim())),
-                IconButton.filled(
-                    onPressed: kirim,
-                    icon: const Icon(CupertinoIcons.arrow_up)),
-              ]),
-            ),
+            inputKaca(
+                teks: teks,
+                fokus: fokus,
+                petunjuk: tr('Pesan'),
+                kamera: TombolFoto(kirim: kirimFoto),
+                kirim: kirim),
           ]),
         ),
-      );
+      ));
 }
