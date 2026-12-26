@@ -160,13 +160,17 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> {
   final user = Supabase.instance.client.auth.currentUser;
-  String get nama => user?.userMetadata?['full_name'] as String? ?? 'Pengguna';
+  Map<String, dynamic>? profil;
+  String get nama => profil?['nama'] as String? ?? 'Pengguna';
   String get email => user?.email ?? '';
-  String? get foto => user?.userMetadata?['avatar_url'] as String?;
+  String? get foto => profil?['foto'] == null ? null : urlFoto(profil!['foto'], 'avatars');
 
   @override
   void initState() {
     super.initState();
+    profilSaya().then((p) {
+      if (mounted) setState(() => profil = p);
+    });
     const actions = QuickActions();
     actions.initialize((type) {
       if (type == 'scan') {
