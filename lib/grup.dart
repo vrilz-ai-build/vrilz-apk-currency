@@ -12,6 +12,7 @@ import 'pratinjau.dart';
 import 'privasi.dart';
 import 'kaca.dart';
 import 'kontak.dart';
+import 'lokal.dart';
 import 'main.dart';
 import 'stiker.dart';
 import 'suara.dart';
@@ -51,7 +52,8 @@ Map<String, String> nomorGrup = {};
 
 Future<void> muatNomorGrup() async {
   try {
-    final r = await db.from('grup_nomor').select('grup_id,number');
+    final r = await denganCadangan(
+        'grup_nomor', () => db.from('grup_nomor').select('grup_id,number'));
     nomorGrup = {
       for (final g in r) g['grup_id'] as String: g['number'] as String
     };
@@ -297,7 +299,7 @@ class _DaftarGrupState extends State<DaftarGrup> {
   Future<void> muat() async {
     try {
       await muatNomorGrup();
-      final r = await db.from('grup').select();
+      final r = await denganCadangan('grup', () => db.from('grup').select());
       if (mounted) setState(() => grup = r);
     } catch (e) {
       debugPrint('Gagal memuat grup: $e');
@@ -340,12 +342,15 @@ class BarisGrup extends StatefulWidget {
 }
 
 class _BarisGrupState extends State<BarisGrup> {
-  late final stream = db
+  late final stream = denganLokal(
+      'pesan_grup',
+      db
       .from('pesan_grup')
       .stream(primaryKey: ['id'])
       .eq('grup_id', widget.grup['id'])
       .order('id', ascending: false)
-      .limit(100);
+      .limit(100),
+      grup: widget.grup['id']);
 
   int hitung(List<Map<String, dynamic>>? isi) {
     final c = catatan;
@@ -398,12 +403,15 @@ class RoomGrup extends StatefulWidget {
 
 class _RoomGrupState extends State<RoomGrup> {
   final teks = TextEditingController();
-  late final stream = db
+  late final stream = denganLokal(
+      'pesan_grup',
+      db
       .from('pesan_grup')
       .stream(primaryKey: ['id'])
       .eq('grup_id', widget.grup['id'])
       .order('id', ascending: false)
-      .limit(200);
+      .limit(200),
+      grup: widget.grup['id']);
   Map<String, String> nama = {};
   Map<String, String?> foto = {};
   Map<String, String> nomor = {};
