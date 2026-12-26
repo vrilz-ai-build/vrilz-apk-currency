@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'bahasa.dart';
+import 'balas.dart';
 import 'grup.dart';
 import 'kaca.dart';
 import 'main.dart';
@@ -602,6 +603,16 @@ class _RoomState extends State<Room> {
       .order('id', ascending: false)
       .limit(500);
   bool centangBiruSaya = true;
+  Balasan? balasan;
+  final fokus = FocusNode();
+
+  String namaPengirim(String dari) =>
+      dari == widget.saya ? tr('Kamu') : widget.nama;
+
+  void balas(Map<String, dynamic> p) {
+    setState(() => balasan = (dari: p['dari'] as String, isi: p['isi'] as String));
+    fokus.requestFocus();
+  }
 
   @override
   void initState() {
@@ -621,12 +632,14 @@ class _RoomState extends State<Room> {
     final isi = teks.text.trim();
     if (isi.isEmpty) return;
     teks.clear();
+    final b = balasan;
+    setState(() => balasan = null);
     try {
-      await db
-          .from('pesan')
-          .insert({'dari': widget.saya, 'ke': widget.dia, 'isi': isi});
+      await db.from('pesan').insert(
+          {'dari': widget.saya, 'ke': widget.dia, 'isi': isi, ...kolomBalas(b)});
     } catch (e) {
       teks.text = isi;
+      if (mounted) setState(() => balasan = b);
       if (mounted) pesanError(context, e);
     }
   }
@@ -659,24 +672,6 @@ class _RoomState extends State<Room> {
     }
   }
 
-  void tahanPesan(String isi) => showCupertinoModalPopup(
-      context: context,
-      builder: (c) => CupertinoActionSheet(actions: [
-        CupertinoActionSheetAction(
-            onPressed: () {
-              Navigator.pop(c);
-              Clipboard.setData(ClipboardData(text: isi));
-            },
-            child: Text(tr('Salin'))),
-        CupertinoActionSheetAction(
-            onPressed: () {
-              Navigator.pop(c);
-              terjemahkan(isi);
-            },
-            child: Text(tr('Terjemahkan'))),
-      ], cancelButton: CupertinoActionSheetAction(
-          onPressed: () => Navigator.pop(c), child: Text(tr('Batal')))));
-
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: const Color(0xFFF7F1F2),
@@ -703,12 +698,17 @@ class _RoomState extends State<Room> {
                           final p = isi[i];
                           final aku = p['dari'] == widget.saya;
                           final dibaca = p['dibaca'] != null;
-                          return Align(
+                          return geserBalas(
+                            key: ValueKey(p['id']),
+                            balas: () => balas(p),
+                            child: Align(
                             alignment: aku
                                 ? Alignment.centerRight
                                 : Alignment.centerLeft,
                             child: GestureDetector(
-                              onLongPress: () => tahanPesan(p['isi']),
+                              onLongPress: () => menuPesan(context, p,
+                                  balas: () => balas(p),
+                                  terjemahkan: terjemahkan),
                               child: Container(
                                 constraints: const BoxConstraints(maxWidth: 280),
                                 margin: const EdgeInsets.only(top: 6),
@@ -721,6 +721,7 @@ class _RoomState extends State<Room> {
                                     crossAxisAlignment: CrossAxisAlignment.end,
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
+                                      kepalaPesan(p, aku, namaPengirim),
                                       isiPesan(p, aku),
                                       if (aku)
                                         Padding(
@@ -737,16 +738,20 @@ class _RoomState extends State<Room> {
                                     ]),
                               ),
                             ),
-                          );
+                          ));
                         });
                   }),
             ),
+            if (balasan != null)
+              barBalas(balasan!, namaPengirim(balasan!.dari),
+                  () => setState(() => balasan = null)),
             Padding(
               padding: const EdgeInsets.all(10),
               child: Row(children: [
                 Expanded(
                     child: CupertinoTextField(
                         controller: teks,
+                        focusNode: fokus,
                         placeholder: tr('Pesan'),
                         suffix: TombolFoto(kirim: kirimFoto),
                         padding: const EdgeInsets.all(14),
