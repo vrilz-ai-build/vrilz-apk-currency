@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:quick_actions/quick_actions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'bahasa.dart';
 import 'chat.dart';
@@ -114,10 +115,14 @@ class Login extends StatelessWidget {
       if (Platform.isWindows) {
         await loginWindows();
       } else {
-        await Supabase.instance.client.auth.signInWithOAuth(
-          OAuthProvider.google,
+        // Halaman Google dibuka menempel di dalam aplikasi (Custom Tab),
+        // bukan pindah ke aplikasi Chrome.
+        final res = await Supabase.instance.client.auth.getOAuthSignInUrl(
+          provider: OAuthProvider.google,
           redirectTo: 'scansoal://login',
         );
+        await launchUrl(Uri.parse('${res.url}'),
+            mode: LaunchMode.inAppBrowserView);
       }
     } catch (e) {
       if (context.mounted) {
