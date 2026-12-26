@@ -155,6 +155,9 @@ class _ChatPageState extends State<ChatPage> {
   String? aktif;
   Map<String, String> kontak = {};
   Map<String, String?> fotoNomor = {};
+  final cari = TextEditingController();
+  int saring = 0; // 0 semua, 1 belum dibaca, 2 favorit, 3 grup
+  Set<String> favorit = {};
   final stream = db
       .from('pesan')
       .stream(primaryKey: ['id'])
@@ -163,8 +166,10 @@ class _ChatPageState extends State<ChatPage> {
   @override
   void initState() {
     super.initState();
-    muatCatatan().then((_) {
-      if (mounted) setState(() {});
+    muatCatatan().then((c) {
+      if (mounted) {
+        setState(() => favorit = {...?c.getStringList('favorit')});
+      }
     });
     muat();
   }
@@ -237,93 +242,264 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Chat'), actions: [
-        IconButton(
-            onPressed: () {
+  /// Tahan chat atau grup untuk menambah / menghapus dari favorit.
+  Future<void> ubahFavorit(String kunci) async {
+    setState(() {
+      if (!favorit.remove(kunci)) favorit.add(kunci);
+    });
+    await (await muatCatatan()).setStringList('favorit', favorit.toList());
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr(favorit.contains(kunci)
+              ? 'Ditambahkan ke favorit'
+              : 'Dihapus dari favorit'))));
+    }
+  }
+
+  void tanyaAi([String awal = '']) => Navigator.push(
+      context, CupertinoPageRoute(builder: (_) => RoomAi(awal: awal)));
+
+  Future<void> buatStatus() async {
+    try {
+      final foto = await pilihFoto(context);
+      if (foto == null) return;
+      final path =
+          await unggah('cerita', foto).timeout(const Duration(seconds: 60));
+      await db
+          .from('cerita')
+          .insert({'foto': path, 'user_id': db.auth.currentUser!.id});
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(tr('Story dibagikan'))));
+      }
+    } catch (e) {
+      if (mounted) pesanError(context, e);
+    }
+  }
+
+  void menu(List<(String, VoidCallback)> aksi) => showCupertinoModalPopup(
+      context: context,
+      builder: (c) => CupertinoActionSheet(
+            actions: [
+              for (final (label, jalan) in aksi)
+                CupertinoActionSheetAction(
+                    onPressed: () {
+                      Navigator.pop(c);
+                      jalan();
+                    },
+                    child: Text(tr(label))),
+            ],
+            cancelButton: CupertinoActionSheetAction(
+                onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
+          ));
+
+  Widget tombolBulat(IconData ikon, VoidCallback tekan, {bool utama = false}) =>
+      Material(
+        color: utama ? red : Colors.white,
+        shape: CircleBorder(
+            side: BorderSide(color: utama ? red : const Color(0x22000000))),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: tekan,
+          child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Icon(ikon, color: utama ? Colors.white : ink)),
+        ),
+      );
+
+  /// Tombol atas, judul besar, kolom cari, dan pilihan saringan.
+  Widget kepala() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            tombolBulat(CupertinoIcons.refresh, () {
               ubahGrup.value++;
               muat();
-            },
-            icon: const Icon(CupertinoIcons.refresh)),
-        IconButton(
-            onPressed: () => menuGrup(context),
-            icon: const Icon(Icons.group_add_outlined)),
-        IconButton(
-            onPressed: () => tambah(), icon: const Icon(CupertinoIcons.person_add)),
-      ]),
-      body: aktif == null
-          ? Center(
-              child: FilledButton(
-                  onPressed: daftar,
-                  child: Text(tr('Daftar, dapatkan nomor'))))
-          : ValueListenableBuilder(
-              valueListenable: sudahBaca,
-              builder: (_, __, ___) => StreamBuilder<List<Map<String, dynamic>>>(
-                    stream: stream,
-                    builder: (context, snap) {
-                      final terakhir = <String, String>{};
-                      for (final p in snap.data ?? []) {
-                        if (p['dari'] == aktif) {
-                          terakhir.putIfAbsent(p['ke'], () => p['isi']);
-                        } else if (p['ke'] == aktif) {
-                          terakhir.putIfAbsent(p['dari'], () => p['isi']);
-                        }
-                      }
-                      final belum = snap.hasData
-                          ? hitungBelum(snap.data!, aktif!)
-                          : <String, int>{};
-                      final semua = {...terakhir.keys, ...kontak.keys};
-                      return ListView(
-                          padding: const EdgeInsets.only(bottom: 110),
-                          children: [
-                            tileKaca(ListTile(
-                              leading: const CircleAvatar(
-                                  backgroundColor: red,
-                                  child: Icon(Icons.auto_awesome,
-                                      color: Colors.white)),
-                              title: Row(children: const [
-                                Text('VrilzzHub Meta',
-                                    style:
-                                        TextStyle(fontWeight: FontWeight.w700)),
-                                SizedBox(width: 4),
-                                Icon(Icons.verified,
-                                    color: Colors.blue, size: 17),
-                              ]),
-                              subtitle: Text(tr('Asisten AI • tanya apa saja')),
-                              onTap: () => Navigator.push(context,
-                                  CupertinoPageRoute(builder: (_) => const RoomAi())),
-                            )),
-                            const DaftarGrup(),
-                            for (final n in semua)
-                              tileKaca(ListTile(
-                                leading: fotoBulat(fotoNomor[n]),
-                                title: Text(kontak[n] ?? n),
-                                subtitle: Text(terakhir[n] ?? '',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis),
-                                trailing: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (belum[n] != null)
-                                        angkaBelum(belum[n]!),
-                                      if (!kontak.containsKey(n))
-                                        TextButton(
-                                            onPressed: () => tambah(n),
-                                            child: Text(tr('Simpan'))),
-                                    ]),
-                                onTap: () => Navigator.push(
-                                    context,
-                                    CupertinoPageRoute(
-                                        builder: (_) => Room(
-                                            saya: aktif!,
-                                            dia: n,
-                                            nama: kontak[n] ?? n,
-                                            foto: fotoNomor[n]))),
-                              )),
-                          ]);
-                    })),
+            }),
+            const Spacer(),
+            tombolBulat(CupertinoIcons.camera_fill, buatStatus),
+            const SizedBox(width: 10),
+            tombolBulat(
+                CupertinoIcons.add,
+                () => menu([
+                      ('Simpan kontak', () => tambah()),
+                      ('Grup baru / gabung grup', () => menuGrup(context)),
+                    ]),
+                utama: true),
+          ]),
+          const SizedBox(height: 10),
+          const Text('Chat',
+              style: TextStyle(
+                  fontSize: 34, fontWeight: FontWeight.w800, color: ink)),
+          const SizedBox(height: 8),
+          CupertinoTextField(
+            controller: cari,
+            onChanged: (_) => setState(() {}),
+            textInputAction: TextInputAction.search,
+            placeholder: tr('Tanya VrilzzHub Meta atau cari'),
+            prefix: const Padding(
+                padding: EdgeInsets.only(left: 14),
+                child: Icon(CupertinoIcons.search, color: Colors.black54)),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
+            decoration: BoxDecoration(
+                color: const Color(0x0F000000),
+                borderRadius: BorderRadius.circular(28)),
+          ),
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final (i, label) in const [
+                'Semua',
+                'Belum dibaca',
+                'Favorit',
+                'Grup'
+              ].indexed)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: GestureDetector(
+                    onTap: () => setState(() => saring = i),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
+                      decoration: BoxDecoration(
+                          color: saring == i
+                              ? const Color(0xFFF9DDE1)
+                              : Colors.white,
+                          border: Border.all(color: const Color(0x22000000)),
+                          borderRadius: BorderRadius.circular(22)),
+                      child: Text(tr(label),
+                          style: TextStyle(
+                              color: saring == i ? redDark : Colors.black54,
+                              fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 10),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final kata = cari.text.trim().toLowerCase();
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        bottom: false,
+        child: ValueListenableBuilder(
+            valueListenable: sudahBaca,
+            builder: (_, __, ___) => StreamBuilder<List<Map<String, dynamic>>>(
+                stream: stream,
+                builder: (context, snap) {
+                  final terakhir = <String, String>{};
+                  for (final p in snap.data ?? []) {
+                    if (p['dari'] == aktif) {
+                      terakhir.putIfAbsent(p['ke'], () => p['isi']);
+                    } else if (p['ke'] == aktif) {
+                      terakhir.putIfAbsent(p['dari'], () => p['isi']);
+                    }
+                  }
+                  final belum = snap.hasData && aktif != null
+                      ? hitungBelum(snap.data!, aktif!)
+                      : <String, int>{};
+                  final tampil = [
+                    if (aktif != null && saring != 3)
+                      for (final n in {...terakhir.keys, ...kontak.keys})
+                        if ((saring != 1 || belum[n] != null) &&
+                            (saring != 2 || favorit.contains(n)) &&
+                            '${kontak[n] ?? ''} $n'.toLowerCase().contains(kata))
+                          n
+                  ];
+                  return ListView(
+                      padding: const EdgeInsets.only(bottom: 110),
+                      children: [
+                        kepala(),
+                        if (kata.isNotEmpty)
+                          ListTile(
+                            leading: const Icon(Icons.auto_awesome, color: red),
+                            title: Text(
+                                '${tr('Tanya VrilzzHub Meta')}: ${cari.text.trim()}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis),
+                            onTap: () {
+                              final tanya = cari.text.trim();
+                              cari.clear();
+                              setState(() {});
+                              tanyaAi(tanya);
+                            },
+                          ),
+                        if (saring == 0 && kata.isEmpty)
+                          ListTile(
+                            leading: const CircleAvatar(
+                                backgroundColor: red,
+                                child: Icon(Icons.auto_awesome,
+                                    color: Colors.white)),
+                            title: Row(children: const [
+                              Text('VrilzzHub Meta',
+                                  style:
+                                      TextStyle(fontWeight: FontWeight.w700)),
+                              SizedBox(width: 4),
+                              Icon(Icons.verified,
+                                  color: Colors.blue, size: 17),
+                            ]),
+                            subtitle: Text(tr('Asisten AI • tanya apa saja')),
+                            onTap: tanyaAi,
+                          ),
+                        if (aktif == null)
+                          Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: FilledButton(
+                                onPressed: daftar,
+                                child: Text(tr('Daftar, dapatkan nomor'))),
+                          )
+                        else
+                          DaftarGrup(
+                              cari: kata,
+                              hanyaBelum: saring == 1,
+                              hanyaFavorit: saring == 2,
+                              favorit: favorit,
+                              tahan: ubahFavorit),
+                        for (final n in tampil)
+                          ListTile(
+                            leading: fotoBulat(fotoNomor[n], 26),
+                            title: Text(kontak[n] ?? n,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700)),
+                            subtitle: Text(terakhir[n] ?? '',
+                                maxLines: 1, overflow: TextOverflow.ellipsis),
+                            trailing:
+                                Row(mainAxisSize: MainAxisSize.min, children: [
+                              if (belum[n] != null) angkaBelum(belum[n]!),
+                              if (!kontak.containsKey(n))
+                                TextButton(
+                                    onPressed: () => tambah(n),
+                                    child: Text(tr('Simpan'))),
+                            ]),
+                            onLongPress: () => ubahFavorit(n),
+                            onTap: () => Navigator.push(
+                                context,
+                                CupertinoPageRoute(
+                                    builder: (_) => Room(
+                                        saya: aktif!,
+                                        dia: n,
+                                        nama: kontak[n] ?? n,
+                                        foto: fotoNomor[n]))),
+                          ),
+                        if (saring == 2 && favorit.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.all(32),
+                            child: Text(
+                                tr('Tahan chat atau grup untuk menjadikannya favorit.'),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Colors.black54)),
+                          ),
+                      ]);
+                })),
+      ),
     );
   }
 }
@@ -839,7 +1015,8 @@ class _RoomState extends State<Room> {
 }
 
 class RoomAi extends StatefulWidget {
-  const RoomAi({super.key});
+  const RoomAi({super.key, this.awal = ''});
+  final String awal; // pertanyaan dari kolom cari
   @override
   State<RoomAi> createState() => _RoomAiState();
 }
@@ -865,6 +1042,10 @@ class _RoomAiState extends State<RoomAi> {
       if (s != null) pesan = List<Map<String, dynamic>>.from(jsonDecode(s));
       siap = true;
     });
+    if (widget.awal.isNotEmpty) {
+      teks.text = widget.awal;
+      await kirim();
+    }
   }
 
   Future<void> simpan() async {
