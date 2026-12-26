@@ -135,7 +135,9 @@ const _merah = Color(0xFFC8102E);
 
 /// Kaca cair buram. Pakai .grouped supaya semua kaca di satu BackdropGroup
 /// berbagi satu kali pengambilan latar, jauh lebih ringan daripada satu-satu.
-Widget kacaCair({required Widget child, double r = 30}) => DecoratedBox(
+Widget kacaCair(
+        {required Widget child, double r = 30, bool bening = false}) =>
+    DecoratedBox(
       decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(r),
           boxShadow: const [
@@ -157,9 +159,9 @@ Widget kacaCair({required Widget child, double r = 30}) => DecoratedBox(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      Colors.white.withAlpha(195),
-                      Colors.white.withAlpha(145),
-                      Colors.white.withAlpha(175),
+                      Colors.white.withAlpha(bening ? 110 : 195),
+                      Colors.white.withAlpha(bening ? 60 : 145),
+                      Colors.white.withAlpha(bening ? 90 : 175),
                     ]),
                 borderRadius: BorderRadius.circular(r),
                 border: Border.all(color: Colors.white.withAlpha(150))),
@@ -256,47 +258,86 @@ PreferredSizeWidget headerKaca(BuildContext context,
       ),
     );
 
-/// Kolom kirim pesan gaya iPhone dalam satu kaca: kamera di kiri, teks di tengah,
-/// dan mikrofon di kanan (berubah jadi kirim saat ada teks). Saat merekam, teks
-/// diganti indikator durasi di dalam kolom yang sama.
+/// Bagian bawah chat yang melayang di atas pesan dan naik bersama keyboard.
+Widget bawahChat(BuildContext context, List<Widget> isi) => Padding(
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+          top: false,
+          child: Column(mainAxisSize: MainAxisSize.min, children: isi)),
+    );
+
+Widget _bulat(Widget child) => kacaCair(
+    r: 24, bening: true, child: SizedBox(width: 48, height: 48, child: child));
+
+/// Kolom kirim: tombol +, kapsul teks dengan stiker, kamera, dan mikrofon.
+/// Saat ada teks, kamera dan mikrofon berganti jadi tombol kirim.
 Widget inputKaca(
         {required TextEditingController teks,
         required FocusNode fokus,
         required String petunjuk,
+        required Widget tambah,
+        required VoidCallback stiker,
         required Widget kamera,
         required Widget mikrofon,
         required VoidCallback kirim}) =>
     Padding(
-      padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
-      child: kacaCair(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          kamera,
-          Expanded(
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        _bulat(tambah),
+        const SizedBox(width: 6),
+        Expanded(
+          child: kacaCair(
+            r: 24,
+            bening: true,
             child: ValueListenableBuilder<Duration?>(
               valueListenable: statusRekam,
               builder: (_, rekam, __) => rekam != null
                   ? _indikatorRekam(rekam)
-                  : CupertinoTextField(
-                      controller: teks,
-                      focusNode: fokus,
-                      placeholder: petunjuk,
-                      decoration: null,
-                      minLines: 1,
-                      maxLines: 5,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 4, vertical: 13)),
+                  : Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      Expanded(
+                        child: CupertinoTextField(
+                            controller: teks,
+                            focusNode: fokus,
+                            placeholder: petunjuk,
+                            decoration: null,
+                            minLines: 1,
+                            maxLines: 5,
+                            padding: const EdgeInsets.fromLTRB(16, 14, 4, 14)),
+                      ),
+                      SizedBox(
+                          width: 44,
+                          height: 48,
+                          child: IconButton(
+                              onPressed: stiker,
+                              icon: const Icon(Icons.sticky_note_2_outlined,
+                                  color: Color(0xFF1C1B1F)))),
+                    ]),
             ),
           ),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: teks,
-            builder: (_, nilai, __) => nilai.text.trim().isEmpty
-                ? mikrofon
-                : IconButton(
-                    onPressed: kirim,
-                    icon: const Icon(CupertinoIcons.arrow_up, color: _merah)),
-          ),
-        ]),
-      ),
+        ),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: teks,
+          builder: (_, nilai, __) => Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                const SizedBox(width: 6),
+                if (nilai.text.trim().isEmpty) ...[
+                  _bulat(kamera),
+                  const SizedBox(width: 6),
+                  mikrofon,
+                ] else
+                  IconButton.filled(
+                      onPressed: kirim,
+                      style: IconButton.styleFrom(
+                          backgroundColor: _merah,
+                          foregroundColor: Colors.white,
+                          fixedSize: const Size(48, 48)),
+                      icon: const Icon(CupertinoIcons.paperplane_fill)),
+              ]),
+        ),
+      ]),
     );
 
 /// Indikator saat merekam: titik merah, durasi, dan petunjuk untuk melepas.
