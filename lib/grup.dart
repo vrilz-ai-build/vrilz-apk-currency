@@ -54,11 +54,12 @@ Future<void> gabungGrup(BuildContext context, String link) async {
 }
 
 /// Isi gelembung pesan: pemutar suara, kartu undangan, foto, atau teks biasa.
-Widget isiPesan(Map<String, dynamic> p, bool aku) {
+Widget isiPesan(Map<String, dynamic> p, bool aku, {Widget? bawah}) {
   final isi = p['isi'] as String;
   final audio = p['audio'] as String?;
   if (audio != null) {
-    return PemutarSuara(key: ValueKey(audio), path: audio, aku: aku);
+    return PemutarSuara(
+        key: ValueKey(audio), path: audio, aku: aku, bawah: bawah);
   }
   final foto = p['foto'] as String?;
   if (foto != null) return FotoChat(key: ValueKey(foto), path: foto);
@@ -447,8 +448,9 @@ class _RoomGrupState extends State<RoomGrup> {
                                     color: Colors.black45, fontSize: 11))),
                     ]),
               kepalaPesan(p, aku, namaPengirim),
-              isiPesan(p, aku),
-              if (waktu != null)
+              isiPesan(p, aku,
+                  bawah: p['audio'] != null ? jamPesan(p, aku) : null),
+              if (waktu != null && p['audio'] == null)
                 Text(
                     '${waktu.hour.toString().padLeft(2, '0')}.${waktu.minute.toString().padLeft(2, '0')}',
                     textAlign: TextAlign.right,
