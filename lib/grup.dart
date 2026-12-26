@@ -9,6 +9,7 @@ import 'wallpaper.dart';
 import 'chat.dart';
 import 'kaca.dart';
 import 'main.dart';
+import 'suara.dart';
 
 const awalanLink = 'https://vrilzzhub.grub.vrilzzsert.';
 final ubahGrup = ValueNotifier(0);
@@ -52,9 +53,13 @@ Future<void> gabungGrup(BuildContext context, String link) async {
   }
 }
 
-/// Isi gelembung pesan: kartu undangan, foto, atau teks biasa.
+/// Isi gelembung pesan: pemutar suara, kartu undangan, foto, atau teks biasa.
 Widget isiPesan(Map<String, dynamic> p, bool aku) {
   final isi = p['isi'] as String;
+  final audio = p['audio'] as String?;
+  if (audio != null) {
+    return PemutarSuara(key: ValueKey(audio), path: audio, aku: aku);
+  }
   final foto = p['foto'] as String?;
   if (foto != null) return FotoChat(key: ValueKey(foto), path: foto);
   final gaya = TextStyle(color: aku ? Colors.white : ink);
@@ -359,6 +364,22 @@ class _RoomGrupState extends State<RoomGrup> {
       .from('pesan_grup')
       .insert({'grup_id': widget.grup['id'], 'isi': '📷 Foto', 'foto': path});
 
+  Future<void> kirimSuara(String path) async {
+    final b = balasan;
+    setState(() => balasan = null);
+    try {
+      await db.from('pesan_grup').insert({
+        'grup_id': widget.grup['id'],
+        'isi': '🎤 Pesan suara',
+        'audio': path,
+        ...kolomBalas(b),
+      });
+    } catch (e) {
+      if (mounted) setState(() => balasan = b);
+      rethrow;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -542,6 +563,7 @@ class _RoomGrupState extends State<RoomGrup> {
                 fokus: fokus,
                 petunjuk: tr('Pesan'),
                 kamera: TombolFoto(kirim: kirimFoto),
+                mikrofon: TombolSuara(kirim: kirimSuara),
                 kirim: kirim),
           ]),
         ),
