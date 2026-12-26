@@ -138,4 +138,6 @@ const _kata = <String, List<String>>{
   'Ketuk untuk lihat': ['Tap to view', 'Ketik untuk lihat', 'اضغط للعرض', 'Toca para ver', '点击查看'],
   'Lihat yang melihat': ['See who viewed', 'Lihat siapa yang melihat', 'من شاهد', 'Ver quién lo vio', '查看谁看过'],
   'dilihat': ['views', 'tontonan', 'مشاهدات', 'vistas', '次查看'],
+  'Izin mikrofon ditolak': ['Microphone permission denied', 'Kebenaran mikrofon ditolak', 'تم رفض إذن الميكروفون', 'Permiso de micrófono denegado', '麦克风权限被拒绝'],
+  'Rekaman terlalu singkat': ['Recording is too short', 'Rakaman terlalu pendek', 'التسجيل قصير جدًا', 'La grabación es demasiado corta', '录音太短'],
 };
