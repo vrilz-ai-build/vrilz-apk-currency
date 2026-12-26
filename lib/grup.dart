@@ -67,7 +67,7 @@ Widget isiPesan(Map<String, dynamic> p, bool aku, {Widget? bawah}) {
   final file = p['file'] as String?;
   if (file != null) return KartuFile(key: ValueKey(file), path: file, aku: aku);
   final foto = p['foto'] as String?;
-  if (foto != null) return FotoChat(key: ValueKey(foto), path: foto);
+  if (foto != null) return FotoChat(key: ValueKey(foto), path: foto, isi: isi);
   final gaya = TextStyle(color: aku ? Colors.white : ink);
   if (!isi.contains(awalanLink)) {
     final link = cariLink(isi);
