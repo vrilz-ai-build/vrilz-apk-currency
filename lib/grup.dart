@@ -186,7 +186,11 @@ class DaftarGrup extends StatefulWidget {
       required this.hanyaBelum,
       required this.hanyaFavorit,
       required this.favorit,
+      required this.sematan,
+      required this.disemat,
       required this.tahan});
+  final Set<String> sematan;
+  final bool disemat;
   final String cari;
   final bool hanyaBelum, hanyaFavorit;
   final Set<String> favorit;
@@ -225,7 +229,8 @@ class _DaftarGrupState extends State<DaftarGrup> {
   Widget build(BuildContext context) => Column(children: [
         for (final g in grup)
           if ((g['nama'] as String).toLowerCase().contains(widget.cari) &&
-              (!widget.hanyaFavorit || widget.favorit.contains('g_${g['id']}')))
+              (!widget.hanyaFavorit || widget.favorit.contains('g_${g['id']}')) &&
+              widget.sematan.contains('g_${g['id']}') == widget.disemat)
             BarisGrup(
                 key: ValueKey(g['id']),
                 grup: g,
