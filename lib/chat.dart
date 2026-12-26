@@ -86,6 +86,11 @@ Future<XFile?> pilihFoto(BuildContext context) async {
       .pickImage(source: sumber, imageQuality: 80, maxWidth: 1440);
 }
 
+/// Halaman tab yang memuat ulang datanya diam-diam saat dibuka lagi.
+abstract class Segar {
+  void segarkan();
+}
+
 class Shell extends StatefulWidget {
   const Shell({super.key});
   @override
@@ -94,6 +99,26 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   static int tab = 0;
+  // Tab yang pernah dibuka tetap disimpan, jadi pindah tab tidak memuat dari nol.
+  final dibuka = <int>{tab};
+  final kunci = List.generate(4, (_) => GlobalKey());
+
+  Widget halaman(int i) => switch (i) {
+        0 => Home(key: kunci[0]),
+        1 => ChatPage(key: kunci[1]),
+        2 => StatusPage(key: kunci[2]),
+        _ => Pengaturan(key: kunci[3]),
+      };
+
+  void pindah(int i) {
+    if (i == tab) return;
+    setState(() {
+      tab = i;
+      dibuka.add(i);
+    });
+    final s = kunci[i].currentState;
+    if (s is Segar) (s as Segar).segarkan();
+  }
   StreamSubscription<List<Map<String, dynamic>>>? penerima;
 
   // Selama aplikasi terbuka, pesan yang masuk ditandai sudah sampai.
@@ -125,15 +150,13 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) => Latar(
         child: Scaffold(
           extendBody: true,
-          body: switch (tab) {
-            0 => const Home(),
-            1 => const ChatPage(),
-            2 => const StatusPage(),
-            _ => const Pengaturan(),
-          },
+          body: IndexedStack(index: tab, children: [
+            for (var i = 0; i < 4; i++)
+              dibuka.contains(i) ? halaman(i) : const SizedBox.shrink(),
+          ]),
           bottomNavigationBar: NavKaca(
             tab: tab,
-            onTap: (i) => setState(() => tab = i),
+            onTap: pindah,
             items: [
               (CupertinoIcons.house_fill, tr('Beranda')),
               (CupertinoIcons.chat_bubble_2_fill, 'Chat'),
@@ -151,7 +174,13 @@ class ChatPage extends StatefulWidget {
   State<ChatPage> createState() => _ChatPageState();
 }
 
-class _ChatPageState extends State<ChatPage> {
+class _ChatPageState extends State<ChatPage> implements Segar {
+  @override
+  void segarkan() {
+    ubahGrup.value++;
+    muat();
+  }
+
   List<String> nomor = [];
   String? aktif;
   Map<String, String> kontak = {};
@@ -512,7 +541,10 @@ class StatusPage extends StatefulWidget {
   State<StatusPage> createState() => _StatusPageState();
 }
 
-class _StatusPageState extends State<StatusPage> {
+class _StatusPageState extends State<StatusPage> implements Segar {
+  @override
+  void segarkan() => muat();
+
   List<Map<String, dynamic>> cerita = [];
   Map<String, String> namaOrang = {};
   bool mengirim = false;
@@ -1215,7 +1247,15 @@ class Pengaturan extends StatefulWidget {
   State<Pengaturan> createState() => _PengaturanState();
 }
 
-class _PengaturanState extends State<Pengaturan> {
+class _PengaturanState extends State<Pengaturan> implements Segar {
+  @override
+  void segarkan() {
+    muatNomor();
+    profilSaya().then((p) {
+      if (mounted) setState(() => profil = p);
+    });
+  }
+
   Map<String, dynamic>? profil;
   List<String> nomor = [];
   String? aktif;
