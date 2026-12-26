@@ -268,6 +268,71 @@ Widget kacaCair(
       ),
     );
 
+/// Shader buram bertahap untuk bagian atas chat. Di HP yang tidak mendukung
+/// shader, bagian atas cukup memudar dengan gradasi.
+class _BuramAtas extends StatefulWidget {
+  const _BuramAtas();
+  @override
+  State<_BuramAtas> createState() => _BuramAtasState();
+}
+
+class _BuramAtasState extends State<_BuramAtas> {
+  static FragmentProgram? _program;
+  FragmentShader? _datar, _tegak;
+
+  @override
+  void initState() {
+    super.initState();
+    _muat();
+  }
+
+  Future<void> _muat() async {
+    if (!ImageFilter.isShaderFilterSupported) return;
+    try {
+      _program ??= await FragmentProgram.fromAsset('shaders/buram.frag');
+      if (!mounted) return;
+      setState(() {
+        _datar = _program!.fragmentShader();
+        _tegak = _program!.fragmentShader();
+      });
+    } catch (e) {
+      debugPrint('Shader buram gagal dimuat: $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    _datar?.dispose();
+    _tegak?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final datar = _datar, tegak = _tegak;
+    if (datar == null || tegak == null) return const SizedBox.expand();
+    final skala = MediaQuery.devicePixelRatioOf(context);
+    final tinggi = (MediaQuery.paddingOf(context).top + 82) * skala;
+    // Dua tahap (mendatar lalu tegak) supaya halus tapi tetap ringan.
+    Widget tahap(FragmentShader s, double x, double y) {
+      // Nomor 0 dan 1 (ukuran) diisi Flutter.
+      s
+        ..setFloat(2, tinggi)
+        ..setFloat(3, 16 * skala)
+        ..setFloat(4, x)
+        ..setFloat(5, y);
+      return ClipRect(
+          child: BackdropFilter(
+              filter: ImageFilter.shader(s),
+              child: const SizedBox.expand()));
+    }
+
+    return Stack(
+        fit: StackFit.expand,
+        children: [tahap(datar, 1, 0), tahap(tegak, 0, 1)]);
+  }
+}
+
 /// Header chat melayang: tombol kembali, kapsul foto + nama, dan aksi.
 PreferredSizeWidget headerKaca(BuildContext context,
         {required Widget foto,
@@ -280,24 +345,13 @@ PreferredSizeWidget headerKaca(BuildContext context,
         value: SystemUiOverlayStyle.dark,
         // Buram bertahap: makin ke atas makin buram, seperti WA di iPhone.
         child: Stack(clipBehavior: Clip.none, children: [
-          // Tiga lapis bertumpuk (bagian tinggi, kekuatan blur). Areanya kecil
-          // supaya tetap ringan.
-          for (final (bagian, sigma) in const [(1.0, 2.0), (0.75, 3.5), (0.5, 6.0)])
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              height: (MediaQuery.paddingOf(context).top + 82) * bagian,
-              child: IgnorePointer(
-                child: ClipRect(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(
-                        sigmaX: sigma, sigmaY: sigma, tileMode: TileMode.mirror),
-                    child: const SizedBox.expand(),
-                  ),
-                ),
-              ),
-            ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: MediaQuery.paddingOf(context).top + 82,
+            child: const IgnorePointer(child: _BuramAtas()),
+          ),
           Positioned(
             left: 0,
             right: 0,
