@@ -97,6 +97,20 @@ Future<XFile?> pilihFoto(BuildContext context) async {
       .pickImage(source: sumber);
 }
 
+/// Tanda pin dan favorit di ujung kanan baris chat atau grup.
+List<Widget> tandaChat(bool pin, bool favorit) => [
+      if (favorit)
+        const Padding(
+            padding: EdgeInsets.only(left: 6),
+            child: Icon(CupertinoIcons.star_fill,
+                size: 16, color: Color(0xFFF5B301))),
+      if (pin)
+        const Padding(
+            padding: EdgeInsets.only(left: 6),
+            child: Icon(CupertinoIcons.pin_fill,
+                size: 16, color: Colors.black45)),
+    ];
+
 /// Halaman tab yang memuat ulang datanya diam-diam saat dibuka lagi.
 abstract class Segar {
   void segarkan();
@@ -610,8 +624,7 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                                 maxLines: 1, overflow: TextOverflow.ellipsis),
                             trailing:
                                 Row(mainAxisSize: MainAxisSize.min, children: [
-                              if (disemat)
-                                const Icon(CupertinoIcons.pin_fill, size: 14),
+                              ...tandaChat(disemat, favorit.contains(n)),
                               if (belum[n] != null) angkaBelum(belum[n]!),
                               if (!kontak.containsKey(n))
                                 TextButton(
