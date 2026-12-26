@@ -17,6 +17,7 @@ import 'wallpaper.dart';
 import 'grup.dart';
 import 'kaca.dart';
 import 'main.dart';
+import 'suara.dart';
 
 SupabaseClient get db => Supabase.instance.client;
 const idAi = '__ai__';
@@ -1071,6 +1072,23 @@ class _RoomState extends State<Room> {
   Future<void> kirimFoto(String path) => db.from('pesan').insert(
       {'dari': widget.saya, 'ke': widget.dia, 'isi': '📷 Foto', 'foto': path});
 
+  Future<void> kirimSuara(String path) async {
+    final b = balasan;
+    setState(() => balasan = null);
+    try {
+      await db.from('pesan').insert({
+        'dari': widget.saya,
+        'ke': widget.dia,
+        'isi': '🎤 Pesan suara',
+        'audio': path,
+        ...kolomBalas(b),
+      });
+    } catch (e) {
+      if (mounted) setState(() => balasan = b);
+      rethrow;
+    }
+  }
+
   Future<void> terjemahkan(String isi) async {
     showCupertinoDialog(
         context: context,
@@ -1205,6 +1223,7 @@ class _RoomState extends State<Room> {
                 fokus: fokus,
                 petunjuk: tr('Pesan'),
                 kamera: TombolFoto(kirim: kirimFoto),
+                mikrofon: TombolSuara(kirim: kirimSuara),
                 kirim: kirim),
           ]),
         ),
