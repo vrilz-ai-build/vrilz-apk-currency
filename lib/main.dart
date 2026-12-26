@@ -189,7 +189,14 @@ class Home extends StatefulWidget {
   State<Home> createState() => _HomeState();
 }
 
-class _HomeState extends State<Home> {
+class _HomeState extends State<Home> implements Segar {
+  @override
+  void segarkan() {
+    profilSaya().then((p) {
+      if (mounted) setState(() => profil = p);
+    });
+  }
+
   final user = Supabase.instance.client.auth.currentUser;
   Map<String, dynamic>? profil;
   String get nama => profil?['nama'] as String? ?? tr('Pengguna');
