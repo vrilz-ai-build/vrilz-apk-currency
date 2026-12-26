@@ -913,7 +913,10 @@ class _TombolFotoState extends State<TombolFoto> {
 
   Future<void> pilih() async {
     try {
-      final file = await pilihFoto(context);
+      // Langsung buka kamera. Windows tidak punya, jadi pakai galeri.
+      final file = await ImagePicker().pickImage(
+          source:
+              Platform.isWindows ? ImageSource.gallery : ImageSource.camera);
       if (file == null || !mounted) return;
       setState(() => sibuk = true);
       final path =
@@ -965,7 +968,8 @@ class _FotoChatState extends State<FotoChat> {
             if (snap.hasError) return const Icon(Icons.broken_image_outlined);
             if (!snap.hasData) return const CupertinoActivityIndicator();
             return GestureDetector(
-              onTap: () => Navigator.push(
+              // Stiker tidak bisa dibuka layar penuh.
+              onTap: widget.path.contains('.stiker.') ? null : () => Navigator.push(
                   context,
                   CupertinoPageRoute(
                       builder: (_) => Scaffold(
