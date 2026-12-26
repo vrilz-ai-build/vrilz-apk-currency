@@ -5,6 +5,7 @@ import 'package:quick_actions/quick_actions.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'bahasa.dart';
 import 'chat.dart';
+import 'kaca.dart';
 import 'hd.dart';
 
 const red = Color(0xFFC8102E);
@@ -16,14 +17,7 @@ const redGradient = LinearGradient(
   end: Alignment.bottomRight,
 );
 
-BoxDecoration card() => BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(24),
-      border: Border.all(color: const Color(0xFFF3E6E8)),
-      boxShadow: const [
-        BoxShadow(color: Color(0x14C8102E), blurRadius: 24, offset: Offset(0, 10)),
-      ],
-    );
+BoxDecoration card() => hiasanKaca();
 
 Widget logo(double size) => Container(
       width: size,
