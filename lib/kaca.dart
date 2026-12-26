@@ -181,8 +181,26 @@ PreferredSizeWidget headerKaca(BuildContext context,
       preferredSize: const Size.fromHeight(64),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.dark,
-        // Header memudar pakai gradasi saja, tanpa lapisan blur.
+        // Buram bertahap: makin ke atas makin buram, seperti WA di iPhone.
         child: Stack(clipBehavior: Clip.none, children: [
+          // Tiga lapis bertumpuk (bagian tinggi, kekuatan blur). Areanya kecil
+          // supaya tetap ringan.
+          for (final (bagian, sigma) in const [(1.0, 2.0), (0.75, 3.5), (0.5, 6.0)])
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: (MediaQuery.paddingOf(context).top + 82) * bagian,
+              child: IgnorePointer(
+                child: ClipRect(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(
+                        sigmaX: sigma, sigmaY: sigma, tileMode: TileMode.mirror),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+              ),
+            ),
           Positioned(
             left: 0,
             right: 0,
@@ -196,7 +214,7 @@ PreferredSizeWidget headerKaca(BuildContext context,
                     end: Alignment.bottomCenter,
                     // Banyak titik supaya pudarnya halus, tanpa garis.
                     colors: [
-                      for (final a in const [150, 130, 95, 55, 22, 0])
+                      for (final a in const [110, 90, 65, 38, 16, 0])
                         Colors.white.withAlpha(a)
                     ],
                     stops: const [0, 0.25, 0.48, 0.68, 0.85, 1],
@@ -211,6 +229,7 @@ PreferredSizeWidget headerKaca(BuildContext context,
             padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
             child: Row(children: [
               kacaCair(
+                  bening: true,
                   child: SizedBox(
                       width: 48,
                       height: 48,
@@ -223,6 +242,7 @@ PreferredSizeWidget headerKaca(BuildContext context,
                   alignment: AlignmentDirectional.centerStart,
                   // Kapsul hanya selebar nama, tidak memanjang.
                   child: kacaCair(
+                  bening: true,
                     child: InkWell(
                       onTap: onTap,
                       child: Padding(
@@ -246,6 +266,7 @@ PreferredSizeWidget headerKaca(BuildContext context,
               if (aksi.isNotEmpty) ...[
                 const SizedBox(width: 8),
                 kacaCair(
+                  bening: true,
                     child: SizedBox(
                         height: 48,
                         child: Row(
