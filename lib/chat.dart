@@ -253,7 +253,7 @@ class _ChatPageState extends State<ChatPage> implements Segar {
   Future<void> tambah([String awal = '']) async {
     final nama = TextEditingController();
     final no = TextEditingController(
-        text: awal.isEmpty ? '+62 9233 784 ' : awal);
+        text: awal.isEmpty ? '+62 ' : awal);
     final ok = await showCupertinoDialog<bool>(
       context: context,
       builder: (c) => CupertinoAlertDialog(
