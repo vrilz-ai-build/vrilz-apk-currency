@@ -529,12 +529,12 @@ class _IkonStiker extends CustomPainter {
     canvas.drawPath(
         Path()
           ..moveTo(21, 13)
-          ..lineTo(21, 8.5)
-          ..cubicTo(21, 5, 19, 3, 15.5, 3)
-          ..lineTo(8.5, 3)
-          ..cubicTo(5, 3, 3, 5, 3, 8.5)
-          ..lineTo(3, 15.5)
-          ..cubicTo(3, 19, 5, 21, 8.5, 21)
+          ..lineTo(21, 10)
+          ..cubicTo(21, 5.5, 18.5, 3, 14, 3)
+          ..lineTo(10, 3)
+          ..cubicTo(5.5, 3, 3, 5.5, 3, 10)
+          ..lineTo(3, 14)
+          ..cubicTo(3, 18.5, 5.5, 21, 10, 21)
           ..lineTo(13, 21)
           // tepi luar kelupasan
           ..cubicTo(17, 20, 20, 17, 21, 13)
