@@ -20,6 +20,7 @@ import 'pratinjau.dart';
 import 'privasi.dart';
 import 'kaca.dart';
 import 'kontak.dart';
+import 'lokal.dart';
 import 'main.dart';
 import 'stiker.dart';
 import 'suara.dart';
@@ -31,10 +32,12 @@ const idAi = '__ai__';
 const versiApk = '1.0';
 
 Future<List<String>> nomorSaya() async => [
-      for (final r in await db
-          .from('nomor')
-          .select('number')
-          .eq('user_id', db.auth.currentUser!.id))
+      for (final r in await denganCadangan(
+          'nomor',
+          () => db
+              .from('nomor')
+              .select('number')
+              .eq('user_id', db.auth.currentUser!.id)))
         r['number'] as String
     ];
 
@@ -313,11 +316,13 @@ class _ChatPageState extends State<ChatPage> implements Segar {
   Set<String> favorit = {};
   Set<String> arsip = {};
   bool lihatArsip = false;
-  final stream = db
+  late final stream = denganLokal(
+      'pesan',
+      db
       .from('pesan')
       .stream(primaryKey: ['id'])
       .order('id', ascending: false)
-      .limit(500);
+      .limit(500));
   @override
   void initState() {
     super.initState();
@@ -327,7 +332,7 @@ class _ChatPageState extends State<ChatPage> implements Segar {
   Future<void> muat() async {
     try {
       final n = await nomorSaya();
-      final k = await db.from('kontak').select();
+      final k = await denganCadangan('kontak', () => db.from('kontak').select());
       await muatDeveloper();
       final pilihan = (await SharedPreferences.getInstance()).getString('nomor_aktif');
       final c = await muatCatatan();
@@ -1200,11 +1205,13 @@ class Room extends StatefulWidget {
 
 class _RoomState extends State<Room> {
   final teks = TextEditingController();
-  final stream = db
+  late final stream = denganLokal(
+      'pesan',
+      db
       .from('pesan')
       .stream(primaryKey: ['id'])
       .order('id', ascending: false)
-      .limit(500);
+      .limit(500));
   bool centangBiruSaya = false; // tunggu profil dimuat
   Balasan? balasan;
   final fokus = FocusNode();
