@@ -482,8 +482,9 @@ Widget inputKaca(
                           height: 48,
                           child: IconButton(
                               onPressed: stiker,
-                              icon: const Icon(Icons.sticky_note_2_outlined,
-                                  color: Color(0xFF1C1B1F)))),
+                              icon: const CustomPaint(
+                                  size: Size(24, 24),
+                                  painter: _IkonStiker()))),
                     ]),
             ),
           ),
@@ -511,6 +512,40 @@ Widget inputKaca(
         ),
       ]),
     );
+
+/// Ikon stiker: kotak membulat dengan pojok kanan bawah terkelupas.
+class _IkonStiker extends CustomPainter {
+  const _IkonStiker();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 24);
+    final kuas = Paint()
+      ..color = const Color(0xFF1C1B1F)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(
+        Path()
+          ..moveTo(21, 13)
+          ..lineTo(21, 8.5)
+          ..cubicTo(21, 5, 19, 3, 15.5, 3)
+          ..lineTo(8.5, 3)
+          ..cubicTo(5, 3, 3, 5, 3, 8.5)
+          ..lineTo(3, 15.5)
+          ..cubicTo(3, 19, 5, 21, 8.5, 21)
+          ..lineTo(13, 21)
+          // tepi luar kelupasan
+          ..cubicTo(17, 20, 20, 17, 21, 13)
+          // lipatan dalam
+          ..cubicTo(15.5, 12.5, 12.5, 15.5, 13, 21),
+        kuas);
+  }
+
+  @override
+  bool shouldRepaint(_IkonStiker lama) => false;
+}
 
 /// Indikator saat merekam: titik merah, durasi, dan petunjuk untuk melepas.
 Widget _indikatorRekam(Duration d) => Padding(
