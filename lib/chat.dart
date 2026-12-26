@@ -12,6 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'bahasa.dart';
 import 'balas.dart';
 import 'belum.dart';
+import 'wallpaper.dart';
 import 'grup.dart';
 import 'kaca.dart';
 import 'main.dart';
@@ -909,12 +910,18 @@ class _RoomState extends State<Room> {
   }
 
   @override
-  Widget build(BuildContext context) => Latar(
+  Widget build(BuildContext context) => LatarChat(
+        kunci: kunciPribadi(widget.saya, widget.dia),
         child: Scaffold(
         backgroundColor: Colors.transparent,
         extendBodyBehindAppBar: true,
         appBar: headerKaca(context,
-            foto: fotoBulat(widget.foto, 18), nama: widget.nama),
+            foto: fotoBulat(widget.foto, 18), nama: widget.nama,
+            aksi: [
+              IconButton(
+                  onPressed: () => menuWallpaper(context, kunciPribadi(widget.saya, widget.dia)),
+                  icon: const Icon(CupertinoIcons.photo)),
+            ]),
         body: SafeArea(
           top: false,
           child: Column(children: [
