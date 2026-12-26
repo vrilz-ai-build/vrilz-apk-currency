@@ -178,23 +178,71 @@ void menuGrup(BuildContext context) => showCupertinoModalPopup(
               onPressed: () => Navigator.pop(s), child: const Text('Batal')),
         ));
 
-class DaftarGrup extends StatelessWidget {
-  const DaftarGrup({super.key});
+class DaftarGrup extends StatefulWidget {
+  const DaftarGrup(
+      {super.key,
+      required this.cari,
+      required this.hanyaBelum,
+      required this.hanyaFavorit,
+      required this.favorit,
+      required this.tahan});
+  final String cari;
+  final bool hanyaBelum, hanyaFavorit;
+  final Set<String> favorit;
+  final void Function(String kunci) tahan;
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-      valueListenable: ubahGrup,
-      builder: (_, __, ___) => FutureBuilder<List<Map<String, dynamic>>>(
-          future: db.from('grup').select(),
-          builder: (context, snap) => Column(children: [
-                for (final g in snap.data ?? <Map<String, dynamic>>[])
-                  BarisGrup(key: ValueKey(g['id']), grup: g),
-              ])));
+  State<DaftarGrup> createState() => _DaftarGrupState();
+}
+
+class _DaftarGrupState extends State<DaftarGrup> {
+  List<Map<String, dynamic>> grup = [];
+
+  @override
+  void initState() {
+    super.initState();
+    ubahGrup.addListener(muat);
+    muat();
+  }
+
+  @override
+  void dispose() {
+    ubahGrup.removeListener(muat);
+    super.dispose();
+  }
+
+  // Daftar disimpan supaya tidak diambil ulang setiap mengetik di kolom cari.
+  Future<void> muat() async {
+    try {
+      final r = await db.from('grup').select();
+      if (mounted) setState(() => grup = r);
+    } catch (e) {
+      debugPrint('Gagal memuat grup: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        for (final g in grup)
+          if ((g['nama'] as String).toLowerCase().contains(widget.cari) &&
+              (!widget.hanyaFavorit || widget.favorit.contains('g_${g['id']}')))
+            BarisGrup(
+                key: ValueKey(g['id']),
+                grup: g,
+                hanyaBelum: widget.hanyaBelum,
+                tahan: () => widget.tahan('g_${g['id']}')),
+      ]);
 }
 
 /// Satu grup di daftar chat, lengkap dengan angka pesan belum dibaca.
 class BarisGrup extends StatefulWidget {
-  const BarisGrup({super.key, required this.grup});
+  const BarisGrup(
+      {super.key,
+      required this.grup,
+      required this.hanyaBelum,
+      required this.tahan});
   final Map<String, dynamic> grup;
+  final bool hanyaBelum;
+  final VoidCallback tahan;
   @override
   State<BarisGrup> createState() => _BarisGrupState();
 }
@@ -231,15 +279,17 @@ class _BarisGrupState extends State<BarisGrup> {
             valueListenable: sudahBaca,
             builder: (_, __, ___) {
               final n = hitung(snap.data);
-              return tileKaca(ListTile(
-                leading: fotoBulat(g['foto'] as String?),
+              if (widget.hanyaBelum && n == 0) return const SizedBox.shrink();
+              return ListTile(
+                leading: fotoBulat(g['foto'] as String?, 26),
+                onLongPress: widget.tahan,
                 title: Text(g['nama']),
                 subtitle: Text(g['deskripsi'],
                     maxLines: 1, overflow: TextOverflow.ellipsis),
                 trailing: n > 0 ? angkaBelum(n) : null,
                 onTap: () => Navigator.push(context,
                     CupertinoPageRoute(builder: (_) => RoomGrup(grup: g))),
-              ));
+              );
             }));
   }
 }
