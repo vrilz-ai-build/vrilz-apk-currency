@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/cupertino.dart';
@@ -55,11 +56,11 @@ Future<XFile?> pilihFoto(BuildContext context) => showCupertinoModalPopup<XFile?
         actions: [
           CupertinoActionSheetAction(
               onPressed: () => Navigator.pop(
-                  c, ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 80)),
+                  c, ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 80, maxWidth: 1440)),
               child: Text(tr('Kamera'))),
           CupertinoActionSheetAction(
               onPressed: () => Navigator.pop(
-                  c, ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 80)),
+                  c, ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 80, maxWidth: 1440)),
               child: Text(tr('Galeri'))),
         ],
         cancelButton: CupertinoActionSheetAction(
@@ -272,98 +273,195 @@ class StatusPage extends StatefulWidget {
 }
 
 class _StatusPageState extends State<StatusPage> {
-  final stream =
-      db.from('cerita').stream(primaryKey: ['id']).order('dibuat', ascending: false);
+  List<Map<String, dynamic>> cerita = [];
   Map<String, String> namaOrang = {};
+  bool mengirim = false;
+  late final StreamSubscription<List<Map<String, dynamic>>> pantau;
 
   @override
   void initState() {
     super.initState();
-    db.from('profil').select('user_id,nama').then((r) {
-      if (mounted) {
-        setState(() => namaOrang = {
-              for (final p in r) p['user_id'] as String: p['nama'] as String
-            });
-      }
-    });
+    muat();
+    pantau = db
+        .from('cerita')
+        .stream(primaryKey: ['id'])
+        .listen((_) => muat(), onError: (_) {});
+  }
+
+  @override
+  void dispose() {
+    pantau.cancel();
+    super.dispose();
+  }
+
+  Future<void> muat() async {
+    try {
+      final c = await db.from('cerita').select().order('dibuat', ascending: true);
+      final r = await db.from('profil').select('user_id,nama');
+      if (!mounted) return;
+      setState(() {
+        cerita = c;
+        namaOrang = {
+          for (final p in r) p['user_id'] as String: p['nama'] as String
+        };
+      });
+    } catch (e) {
+      if (mounted) pesanError(context, e);
+    }
   }
 
   Future<void> tambahCerita() async {
     final foto = await pilihFoto(context);
-    if (foto == null) return;
+    if (foto == null || !mounted) return;
+    setState(() => mengirim = true);
     try {
-      final path = await unggah('cerita', foto);
-      await db.from('cerita').insert({'foto': path});
+      final path =
+          await unggah('cerita', foto).timeout(const Duration(seconds: 60));
+      await db
+          .from('cerita')
+          .insert({'foto': path, 'user_id': db.auth.currentUser!.id});
+      await muat();
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(tr('Story dibagikan'))));
       }
     } catch (e) {
       if (mounted) pesanError(context, e);
+    } finally {
+      if (mounted) setState(() => mengirim = false);
     }
   }
 
-  Widget baris(List<Map<String, dynamic>> list, String nama) => tileKaca(ListTile(
+  Widget baris(List<Map<String, dynamic>> list, String nama, bool milik) =>
+      tileKaca(ListTile(
         leading: Container(
           padding: const EdgeInsets.all(2.5),
           decoration: const BoxDecoration(shape: BoxShape.circle, color: red),
           child: CircleAvatar(
               backgroundImage:
-                  NetworkImage(urlFoto(list.first['foto'], 'cerita')!)),
+                  NetworkImage(urlFoto(list.last['foto'], 'cerita')!)),
         ),
         title: Text(nama),
-        onTap: () => Navigator.push(context,
-            CupertinoPageRoute(builder: (_) => LihatCerita(list: list, nama: nama))),
+        subtitle: milik ? Text(tr('Ketuk untuk lihat')) : null,
+        onTap: () => Navigator.push(
+            context,
+            CupertinoPageRoute(
+                builder: (_) => LihatCerita(
+                    list: list,
+                    nama: nama,
+                    milik: milik,
+                    namaOrang: namaOrang))),
       ));
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(tr('Status'))),
-        body: StreamBuilder<List<Map<String, dynamic>>>(
-            stream: stream,
-            builder: (context, snap) {
-              final orang = <String, List<Map<String, dynamic>>>{};
-              for (final c in snap.data ?? <Map<String, dynamic>>[]) {
-                orang.putIfAbsent(c['user_id'] as String, () => []).add(c);
-              }
-              final milikku = orang.remove(db.auth.currentUser!.id);
-              return ListView(
-                  padding: const EdgeInsets.only(bottom: 110),
-                  children: [
-                    tileKaca(ListTile(
-                      leading: const CircleAvatar(
-                          backgroundColor: red,
-                          child: Icon(Icons.add, color: Colors.white)),
-                      title: Text(tr('Tambah status')),
-                      subtitle: Text(tr('Hilang setelah 24 jam')),
-                      onTap: tambahCerita,
-                    )),
-                    if (milikku != null) baris(milikku, tr('Status saya')),
-                    const Divider(height: 1),
-                    for (final e in orang.entries)
-                      baris(e.value, namaOrang[e.key] ?? tr('Pengguna')),
-                  ]);
-            }),
-      );
+  Widget build(BuildContext context) {
+    final orang = <String, List<Map<String, dynamic>>>{};
+    for (final c in cerita) {
+      orang.putIfAbsent(c['user_id'] as String, () => []).add(c);
+    }
+    final milikku = orang.remove(db.auth.currentUser!.id);
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('Status'))),
+      body: RefreshIndicator(
+        onRefresh: muat,
+        child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: 110),
+            children: [
+              tileKaca(ListTile(
+                leading: const CircleAvatar(
+                    backgroundColor: red,
+                    child: Icon(Icons.add, color: Colors.white)),
+                title: Text(tr('Tambah status')),
+                subtitle: Text(mengirim
+                    ? tr('Mengirim...')
+                    : tr('Hilang setelah 24 jam')),
+                onTap: mengirim ? null : tambahCerita,
+              )),
+              if (mengirim) const LinearProgressIndicator(),
+              if (milikku != null) baris(milikku, tr('Status saya'), true),
+              const Divider(height: 1),
+              for (final e in orang.entries)
+                baris(e.value, namaOrang[e.key] ?? tr('Pengguna'), false),
+            ]),
+      ),
+    );
+  }
 }
 
-class LihatCerita extends StatelessWidget {
-  const LihatCerita({super.key, required this.list, required this.nama});
+class LihatCerita extends StatefulWidget {
+  const LihatCerita(
+      {super.key,
+      required this.list,
+      required this.nama,
+      required this.milik,
+      required this.namaOrang});
   final List<Map<String, dynamic>> list;
   final String nama;
+  final bool milik;
+  final Map<String, String> namaOrang;
+  @override
+  State<LihatCerita> createState() => _LihatCeritaState();
+}
+
+class _LihatCeritaState extends State<LihatCerita> {
+  @override
+  void initState() {
+    super.initState();
+    catat(0);
+  }
+
+  // Catat bahwa status orang lain sudah kita lihat.
+  Future<void> catat(int i) async {
+    if (widget.milik) return;
+    try {
+      await db.from('cerita_dilihat').upsert(
+          {'cerita_id': widget.list[i]['id']},
+          onConflict: 'cerita_id,user_id', ignoreDuplicates: true);
+    } catch (e) {
+      debugPrint('Gagal mencatat dilihat: $e');
+    }
+  }
+
+  Future<void> daftarPelihat(dynamic id) async {
+    try {
+      final r = await db
+          .from('cerita_dilihat')
+          .select('user_id')
+          .eq('cerita_id', id);
+      if (!mounted) return;
+      showModalBottomSheet(
+          context: context,
+          builder: (_) => SafeArea(
+                child: ListView(shrinkWrap: true, children: [
+                  ListTile(title: Text('${r.length} ${tr('dilihat')}')),
+                  for (final p in r)
+                    ListTile(
+                      leading: const Icon(CupertinoIcons.person_fill),
+                      title: Text(
+                          widget.namaOrang[p['user_id']] ?? tr('Pengguna')),
+                    ),
+                ]),
+              ));
+    } catch (e) {
+      if (mounted) pesanError(context, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Colors.black,
         body: SafeArea(
-          child: PageView(children: [
-            for (final c in list)
+          child: PageView(onPageChanged: catat, children: [
+            for (final c in widget.list)
               Stack(fit: StackFit.expand, children: [
                 if (c['foto'] != null)
-                  Image.network(urlFoto(c['foto'], 'cerita')!, fit: BoxFit.contain),
+                  Image.network(urlFoto(c['foto'], 'cerita')!,
+                      fit: BoxFit.contain),
                 Positioned(
                     top: 16,
                     left: 16,
-                    child: Text(nama,
+                    child: Text(widget.nama,
                         style: const TextStyle(
                             color: Colors.white, fontWeight: FontWeight.w700))),
                 Positioned(
@@ -372,6 +470,19 @@ class LihatCerita extends StatelessWidget {
                     child: IconButton(
                         onPressed: () => Navigator.pop(context),
                         icon: const Icon(Icons.close, color: Colors.white))),
+                if (widget.milik)
+                  Positioned(
+                      bottom: 16,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                          child: TextButton.icon(
+                              onPressed: () => daftarPelihat(c['id']),
+                              icon: const Icon(CupertinoIcons.eye,
+                                  color: Colors.white),
+                              label: Text(tr('Lihat yang melihat'),
+                                  style:
+                                      const TextStyle(color: Colors.white))))),
               ]),
           ]),
         ),
@@ -498,9 +609,6 @@ class _RoomState extends State<Room> {
                                 : Alignment.centerLeft,
                             child: GestureDetector(
                               onLongPress: () => tahanPesan(p['isi']),
-                              onTap: (p['isi'] as String).contains(awalanLink)
-                                  ? () => gabungGrup(context, p['isi'])
-                                  : null,
                               child: Container(
                                 constraints: const BoxConstraints(maxWidth: 280),
                                 margin: const EdgeInsets.only(top: 6),
@@ -516,6 +624,8 @@ class _RoomState extends State<Room> {
                                       Text(p['isi'],
                                           style: TextStyle(
                                               color: aku ? Colors.white : ink)),
+                                      if ((p['isi'] as String).contains(awalanLink))
+                                        tombolGabung(context, p['isi']),
                                       if (aku)
                                         Padding(
                                           padding: const EdgeInsets.only(top: 3),
