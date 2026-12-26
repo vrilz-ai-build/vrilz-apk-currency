@@ -171,21 +171,26 @@ PreferredSizeWidget headerKaca(BuildContext context,
       preferredSize: const Size.fromHeight(64),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.dark,
-        // Header hampir tidak kelihatan: hanya buram, makin ke bawah makin tipis.
+        // Tanpa blur kotak: hanya kabut tipis yang memudar, tidak ada garis tepi.
         child: Stack(children: [
-          for (final tinggi in const [1.0, 0.75, 0.5])
-            Positioned.fill(
-              child: FractionallySizedBox(
-                alignment: Alignment.topCenter,
-                heightFactor: tinggi,
-                child: ClipRect(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-                    child: ColoredBox(color: Colors.white.withAlpha(12)),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.white.withAlpha(150),
+                      Colors.white.withAlpha(70),
+                      Colors.white.withAlpha(0),
+                    ],
+                    stops: const [0, 0.55, 1],
                   ),
                 ),
               ),
             ),
+          ),
           SafeArea(
           bottom: false,
           child: Padding(
