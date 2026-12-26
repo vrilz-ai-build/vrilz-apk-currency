@@ -766,18 +766,7 @@ class _RoomState extends State<Room> {
                           final aku = p['dari'] == widget.saya;
                           final dibaca = p['dibaca'] != null;
                           final sampai = dibaca || p['diterima'] != null;
-                          return geserBalas(
-                            key: ValueKey(p['id']),
-                            balas: () => balas(p),
-                            child: Align(
-                            alignment: aku
-                                ? Alignment.centerRight
-                                : Alignment.centerLeft,
-                            child: GestureDetector(
-                              onLongPress: () => menuPesan(context, p,
-                                  balas: () => balas(p),
-                                  terjemahkan: terjemahkan),
-                              child: Container(
+                          final kotak = Container(
                                 constraints: const BoxConstraints(maxWidth: 280),
                                 margin: const EdgeInsets.only(top: 6),
                                 padding: const EdgeInsets.symmetric(
@@ -804,7 +793,21 @@ class _RoomState extends State<Room> {
                                                   : Colors.white70),
                                         ),
                                     ]),
-                              ),
+                              );
+                          return geserBalas(
+                            key: ValueKey(p['id']),
+                            balas: () => balas(p),
+                            child: Align(
+                            alignment: aku
+                                ? Alignment.centerRight
+                                : Alignment.centerLeft,
+                            child: GestureDetector(
+                              onLongPress: () => menuPesan(context, p,
+                                  pesan: kotak,
+                                  aku: aku,
+                                  balas: () => balas(p),
+                                  terjemahkan: terjemahkan),
+                              child: kotak,
                             ),
                           ));
                         });
