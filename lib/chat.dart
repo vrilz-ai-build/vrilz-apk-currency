@@ -1001,8 +1001,9 @@ class _TombolFotoState extends State<TombolFoto> {
 
 /// Foto di dalam gelembung chat (bucket privat, pakai link sementara).
 class FotoChat extends StatefulWidget {
-  const FotoChat({super.key, required this.path});
+  const FotoChat({super.key, required this.path, this.isi = ''});
   final String path;
+  final String isi; // isi pesan, berisi nama stiker
   @override
   State<FotoChat> createState() => _FotoChatState();
 }
@@ -1029,8 +1030,10 @@ class _FotoChatState extends State<FotoChat> {
             if (snap.hasError) return const Icon(Icons.broken_image_outlined);
             if (!snap.hasData) return const CupertinoActivityIndicator();
             return GestureDetector(
-              // Stiker tidak bisa dibuka layar penuh.
-              onTap: widget.path.contains('.stiker.') ? null : () => Navigator.push(
+              // Stiker tidak dibuka layar penuh, tapi bisa disimpan.
+              onTap: widget.path.contains('.stiker.')
+                  ? () => tawariFavorit(context, widget.path, widget.isi)
+                  : () => Navigator.push(
                   context,
                   CupertinoPageRoute(
                       builder: (_) => Scaffold(
