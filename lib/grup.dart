@@ -456,51 +456,11 @@ class _RoomGrupState extends State<RoomGrup> {
     }
   }
 
-  void info() {
-    final link = '$awalanLink${widget.grup['kode']}';
-    showCupertinoModalPopup(
-        context: context,
-        builder: (s) => CupertinoActionSheet(
-              title: Text(widget.grup['nama']),
-              message: Text('${widget.grup['deskripsi']}\n\n$link'),
-              actions: [
-                CupertinoActionSheetAction(
-                    onPressed: () {
-                      Navigator.pop(s);
-                      gantiFotoGrup();
-                    },
-                    child: Text(tr('Ganti foto grup'))),
-                CupertinoActionSheetAction(
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: link));
-                      Navigator.pop(s);
-                    },
-                    child: const Text('Salin link')),
-                CupertinoActionSheetAction(
-                    onPressed: () {
-                      Navigator.pop(s);
-                      SharePlus.instance.share(ShareParams(text: link));
-                    },
-                    child: const Text('Bagikan link')),
-                CupertinoActionSheetAction(
-                    isDestructiveAction: true,
-                    onPressed: () async {
-                      Navigator.pop(s);
-                      await db
-                          .from('anggota')
-                          .delete()
-                          .eq('grup_id', widget.grup['id'])
-                          .eq('user_id', db.auth.currentUser!.id);
-                      ubahGrup.value++;
-                      if (mounted) Navigator.pop(context);
-                    },
-                    child: const Text('Keluar grup')),
-              ],
-              cancelButton: CupertinoActionSheetAction(
-                  onPressed: () => Navigator.pop(s),
-                  child: const Text('Tutup')),
-            ));
-  }
+  void info() => Navigator.push(
+      context,
+      CupertinoPageRoute(
+          builder: (_) => InfoGrup(
+              grup: widget.grup, fotoGrup: fotoGrup, gantiFoto: gantiFotoGrup)));
 
   @override
   Widget build(BuildContext context) => LatarChat(
@@ -579,4 +539,145 @@ class _RoomGrupState extends State<RoomGrup> {
           ]),
         ),
       ));
+}
+
+/// Halaman info grup: deskripsi, anggota, dan aksi grup.
+class InfoGrup extends StatefulWidget {
+  const InfoGrup(
+      {super.key,
+      required this.grup,
+      required this.fotoGrup,
+      required this.gantiFoto});
+  final Map<String, dynamic> grup;
+  final String? fotoGrup;
+  final Future<void> Function() gantiFoto;
+  @override
+  State<InfoGrup> createState() => _InfoGrupState();
+}
+
+class _InfoGrupState extends State<InfoGrup> {
+  // (judul, keterangan, foto): nomor tersimpan tampil nama, sisanya nomor.
+  List<(String, String?, String?)>? anggota;
+
+  @override
+  void initState() {
+    super.initState();
+    muat();
+  }
+
+  Future<void> muat() async {
+    try {
+      final r = await db.rpc('nomor_anggota',
+          params: {'g': '${widget.grup['id']}'}) as List;
+      final kontak = {
+        for (final k in await db.from('kontak').select())
+          k['number'] as String: k['nama'] as String
+      };
+      final foto = {
+        for (final p in await db.from('profil').select('user_id,foto'))
+          p['user_id'] as String: p['foto'] as String?
+      };
+      final saya = db.auth.currentUser!.id;
+      final isi = <String, (String, String?, String?)>{};
+      for (final a in r) {
+        final uid = a['user_id'] as String;
+        final no = a['number'] as String;
+        final simpan = kontak[no];
+        isi[uid] = (
+          uid == saya ? tr('Kamu') : simpan ?? no,
+          uid == saya || simpan != null ? no : null,
+          foto[uid]
+        );
+      }
+      if (mounted) setState(() => anggota = isi.values.toList());
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => anggota = []);
+      pesanError(context, e);
+    }
+  }
+
+  Future<void> keluar() async {
+    try {
+      await db
+          .from('anggota')
+          .delete()
+          .eq('grup_id', widget.grup['id'])
+          .eq('user_id', db.auth.currentUser!.id);
+      ubahGrup.value++;
+      if (mounted) {
+        // Tutup halaman info dan ruang grupnya.
+        Navigator.of(context)
+          ..pop()
+          ..pop();
+      }
+    } catch (e) {
+      if (mounted) pesanError(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = widget.grup;
+    final link = '$awalanLink${g['kode']}';
+    final daftar = anggota;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Info grup')),
+      body: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
+        const SizedBox(height: 16),
+        Center(child: fotoBulat(widget.fotoGrup, 48)),
+        const SizedBox(height: 12),
+        Text(g['nama'],
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+        Padding(
+          padding: const EdgeInsets.all(20),
+          child: Text('${g['deskripsi']}', textAlign: TextAlign.center),
+        ),
+        ListTile(
+          leading: const Icon(CupertinoIcons.link),
+          title: const Text('Salin link'),
+          onTap: () {
+            Clipboard.setData(ClipboardData(text: link));
+            ScaffoldMessenger.of(context)
+                .showSnackBar(const SnackBar(content: Text('Link disalin')));
+          },
+        ),
+        ListTile(
+          leading: const Icon(CupertinoIcons.share),
+          title: const Text('Bagikan link'),
+          onTap: () => SharePlus.instance.share(ShareParams(text: link)),
+        ),
+        ListTile(
+          leading: const Icon(CupertinoIcons.photo),
+          title: Text(tr('Ganti foto grup')),
+          onTap: () async {
+            await widget.gantiFoto();
+            if (context.mounted) Navigator.pop(context);
+          },
+        ),
+        const Divider(),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+          child: Text(daftar == null ? 'Anggota' : '${daftar.length} anggota',
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+        ),
+        if (daftar == null)
+          const Center(child: CupertinoActivityIndicator())
+        else
+          for (final (judul, no, foto) in daftar)
+            ListTile(
+              leading: fotoBulat(foto, 20),
+              title: Text(judul),
+              subtitle: no == null ? null : Text(no),
+            ),
+        const Divider(),
+        ListTile(
+          leading: const Icon(Icons.logout, color: red),
+          title: const Text('Keluar grup', style: TextStyle(color: red)),
+          onTap: keluar,
+        ),
+      ]),
+    );
+  }
 }
