@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'bahasa.dart';
 import 'balas.dart';
+import 'belum.dart';
 import 'grup.dart';
 import 'kaca.dart';
 import 'main.dart';
@@ -136,6 +137,9 @@ class _ChatPageState extends State<ChatPage> {
   @override
   void initState() {
     super.initState();
+    muatCatatan().then((_) {
+      if (mounted) setState(() {});
+    });
     muat();
   }
 
@@ -228,7 +232,9 @@ class _ChatPageState extends State<ChatPage> {
               child: FilledButton(
                   onPressed: daftar,
                   child: Text(tr('Daftar, dapatkan nomor'))))
-          : StreamBuilder<List<Map<String, dynamic>>>(
+          : ValueListenableBuilder(
+              valueListenable: sudahBaca,
+              builder: (_, __, ___) => StreamBuilder<List<Map<String, dynamic>>>(
                     stream: stream,
                     builder: (context, snap) {
                       final terakhir = <String, String>{};
@@ -239,6 +245,9 @@ class _ChatPageState extends State<ChatPage> {
                           terakhir.putIfAbsent(p['dari'], () => p['isi']);
                         }
                       }
+                      final belum = snap.hasData
+                          ? hitungBelum(snap.data!, aktif!)
+                          : <String, int>{};
                       final semua = {...terakhir.keys, ...kontak.keys};
                       return ListView(
                           padding: const EdgeInsets.only(bottom: 110),
@@ -268,11 +277,16 @@ class _ChatPageState extends State<ChatPage> {
                                 subtitle: Text(terakhir[n] ?? '',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis),
-                                trailing: kontak.containsKey(n)
-                                    ? null
-                                    : TextButton(
-                                        onPressed: () => tambah(n),
-                                        child: Text(tr('Simpan'))),
+                                trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (belum[n] != null)
+                                        angkaBelum(belum[n]!),
+                                      if (!kontak.containsKey(n))
+                                        TextButton(
+                                            onPressed: () => tambah(n),
+                                            child: Text(tr('Simpan'))),
+                                    ]),
                                 onTap: () => Navigator.push(
                                     context,
                                     CupertinoPageRoute(
@@ -282,7 +296,7 @@ class _ChatPageState extends State<ChatPage> {
                                             nama: kontak[n] ?? n))),
                               )),
                           ]);
-                    }),
+                    })),
     );
   }
 }
@@ -689,7 +703,13 @@ class _RoomState extends State<Room> {
                             (p['dari'] == widget.dia && p['ke'] == widget.saya))
                           p
                     ];
-                    WidgetsBinding.instance.addPostFrameCallback((_) => tandaiDibaca(isi));
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      tandaiDibaca(isi);
+                      if (snap.hasData) {
+                        tandaiSampai(kunciPribadi(widget.saya, widget.dia),
+                            idTerbaru(isi));
+                      }
+                    });
                     return ListView.builder(
                         reverse: true,
                         padding: const EdgeInsets.all(12),
