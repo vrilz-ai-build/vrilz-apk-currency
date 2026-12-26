@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'bahasa.dart';
 import 'chat.dart';
 import 'main.dart';
+import 'privasi.dart';
 
 // Kartu kontak dikirim sebagai pesan teks biasa: "👤 Kontak: nama • nomor".
 final _polaKontak = RegExp(r'^👤 Kontak: (.+) • (\+?[\d ]+)$');
@@ -64,8 +65,10 @@ Future<void> chatKontak(BuildContext context, Kontak kontak) async {
         .select('nama')
         .eq('number', kontak.nomor)
         .limit(1);
-    final foto = await db.rpc('foto_nomor') as List;
-    final punya = foto.where((r) => r['number'] == kontak.nomor).firstOrNull;
+    final foto = await fotoNomorTerlihat();
+    final punya = foto
+        .where((r) => r['number'] == kontak.nomor && r['foto'] != null)
+        .firstOrNull;
     if (!context.mounted) return;
     await Navigator.push(
         context,
