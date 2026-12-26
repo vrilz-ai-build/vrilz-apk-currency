@@ -9,6 +9,7 @@ import 'wallpaper.dart';
 import 'chat.dart';
 import 'pratinjau.dart';
 import 'kaca.dart';
+import 'kontak.dart';
 import 'main.dart';
 import 'stiker.dart';
 import 'suara.dart';
@@ -69,6 +70,8 @@ Widget isiPesan(Map<String, dynamic> p, bool aku, {Widget? bawah}) {
   final foto = p['foto'] as String?;
   if (foto != null) return FotoChat(key: ValueKey(foto), path: foto, isi: isi);
   final gaya = TextStyle(color: aku ? Colors.white : ink);
+  final kontak = bacaKontak(isi);
+  if (kontak != null) return KartuKontak(kontak: kontak);
   if (!isi.contains(awalanLink)) {
     final link = cariLink(isi);
     if (link == null) return Text(isi, style: gaya);
@@ -408,6 +411,10 @@ class _RoomGrupState extends State<RoomGrup> {
         'file': path
       });
 
+  Future<void> kirimKontak(String isi) => db
+      .from('pesan_grup')
+      .insert({'grup_id': widget.grup['id'], 'isi': isi});
+
   Future<void> kirimStiker(String path, String nama) =>
       db.from('pesan_grup').insert(
           {'grup_id': widget.grup['id'], 'isi': '💟 $nama', 'foto': path});
@@ -604,7 +611,9 @@ class _RoomGrupState extends State<RoomGrup> {
                 fokus: fokus,
                 petunjuk: tr('Pesan'),
                 tambah: TombolTambah(
-                    kirimFoto: kirimFoto, kirimFile: kirimFile),
+                    kirimFoto: kirimFoto,
+                    kirimFile: kirimFile,
+                    kirimKontak: kirimKontak),
                 stiker: () => pilihStiker(context, kirimStiker),
                 kamera: TombolFoto(kirim: kirimFoto),
                 mikrofon: TombolSuara(kirim: kirimSuara),
@@ -666,6 +675,43 @@ class _InfoGrupState extends State<InfoGrup> {
       if (!mounted) return;
       setState(() => anggota = []);
       pesanError(context, e);
+    }
+  }
+
+  /// Anggota yang belum disimpan: pilih chat atau simpan ke kontak.
+  Future<void> pilihanNomor(String nomor) async {
+    final pilih = await showCupertinoModalPopup<String>(
+        context: context,
+        builder: (c) => CupertinoActionSheet(
+              title: Text(nomor),
+              actions: [
+                CupertinoActionSheetAction(
+                    onPressed: () => Navigator.pop(c, 'chat'),
+                    child: Text(tr('Chat nomor ini'))),
+                CupertinoActionSheetAction(
+                    onPressed: () => Navigator.pop(c, 'simpan'),
+                    child: Text(tr('Tambahkan ke kontak'))),
+              ],
+              cancelButton: CupertinoActionSheetAction(
+                  onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
+            ));
+    if (pilih == null || !mounted) return;
+    if (pilih == 'chat') {
+      await chatKontak(context, (nama: nomor, nomor: nomor));
+      return;
+    }
+    final v = await _isian(context, tr('Simpan kontak'), [tr('Nama')]);
+    if (v == null || v[0].isEmpty || !mounted) return;
+    try {
+      await db.from('kontak').upsert({'number': nomor, 'nama': v[0]},
+          onConflict: 'owner,number');
+      await muat();
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(notifKaca(tr('Kontak disimpan')));
+      }
+    } catch (e) {
+      if (mounted) pesanError(context, e);
     }
   }
 
@@ -742,6 +788,16 @@ class _InfoGrupState extends State<InfoGrup> {
               leading: fotoBulat(foto, 20),
               title: Text(judul),
               subtitle: no == null ? null : Text(no),
+              // Diketuk untuk chat pribadi, kecuali diri sendiri.
+              // Yang belum disimpan, judulnya adalah nomornya.
+              trailing: judul == tr('Kamu')
+                  ? null
+                  : const Icon(CupertinoIcons.chat_bubble, color: red),
+              onTap: judul == tr('Kamu')
+                  ? null
+                  : no == null
+                      ? () => pilihanNomor(judul)
+                      : () => chatKontak(context, (nama: judul, nomor: no)),
             ),
         const Divider(),
         ListTile(
