@@ -122,6 +122,7 @@ const _kata = <String, List<String>>{
   'Simpan': ['Save', 'Simpan', 'حفظ', 'Guardar', '保存'],
   'Batal': ['Cancel', 'Batal', 'إلغاء', 'Cancelar', '取消'],
   'Daftar kontak': ['Contacts', 'Senarai kenalan', 'قائمة جهات الاتصال', 'Lista de contactos', '联系人列表'],
+  'Edit kontak': ['Edit contact', 'Edit kenalan', 'تعديل جهة الاتصال', 'Editar contacto', '编辑联系人'],
   'Simpan kontak': ['Save contact', 'Simpan kenalan', 'حفظ جهة الاتصال', 'Guardar contacto', '保存联系人'],
   'Kamera': ['Camera', 'Kamera', 'الكاميرا', 'Cámara', '相机'],
   'Galeri': ['Gallery', 'Galeri', 'المعرض', 'Galería', '相册'],
