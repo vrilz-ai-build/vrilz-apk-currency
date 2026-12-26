@@ -37,7 +37,9 @@ String tr(String s) {
 Future<void> _ganti(BuildContext context, String kode) async {
   final p = await SharedPreferences.getInstance();
   final perluAi = !const ['id', 'en', 'ms', 'ar', 'es', 'zh'].contains(kode);
-  if (perluAi && p.getString('kata_$kode') == null) {
+  // ambil ulang kalau ada kata baru yang belum diterjemahkan
+  final tersimpan = jsonDecode(p.getString('kata_$kode') ?? '{}') as Map;
+  if (perluAi && tersimpan.length != _kata.length) {
     if (!context.mounted) return;
     showCupertinoDialog(
         context: context,
@@ -126,4 +128,14 @@ const _kata = <String, List<String>>{
   'Baca emojinya': ['Read the emojis', 'Baca emojinya', 'اقرأ الرموز', 'Lee los emojis', '看表情猜'],
   'Teka-teki ngeselin': ['Tricky riddles', 'Teka-teki mencabar', 'ألغاز محيّرة', 'Acertijos difíciles', '烧脑谜语'],
   'Foto dan video': ['Photos and videos', 'Foto dan video', 'صور وفيديو', 'Fotos y videos', '照片和视频'],
+  'Gabung grup': ['Join group', 'Sertai kumpulan', 'انضم إلى المجموعة', 'Unirse al grupo', '加入群组'],
+  'Anda sudah bergabung': ['You have already joined', 'Anda sudah menyertai', 'لقد انضممت بالفعل', 'Ya te has unido', '你已加入'],
+  'Undangan grup': ['Group invite', 'Jemputan kumpulan', 'دعوة إلى مجموعة', 'Invitación al grupo', '群组邀请'],
+  'Undangan tidak berlaku': ['Invite is not valid', 'Jemputan tidak sah', 'الدعوة غير صالحة', 'Invitación no válida', '邀请无效'],
+  'Ganti foto grup': ['Change group photo', 'Tukar foto kumpulan', 'تغيير صورة المجموعة', 'Cambiar foto del grupo', '更换群头像'],
+  'Mengirim...': ['Sending...', 'Menghantar...', 'جارٍ الإرسال...', 'Enviando...', '发送中...'],
+  'Foto profil diganti': ['Profile photo updated', 'Foto profil ditukar', 'تم تغيير صورة الملف', 'Foto de perfil cambiada', '头像已更换'],
+  'Ketuk untuk lihat': ['Tap to view', 'Ketik untuk lihat', 'اضغط للعرض', 'Toca para ver', '点击查看'],
+  'Lihat yang melihat': ['See who viewed', 'Lihat siapa yang melihat', 'من شاهد', 'Ver quién lo vio', '查看谁看过'],
+  'dilihat': ['views', 'tontonan', 'مشاهدات', 'vistas', '次查看'],
 };
