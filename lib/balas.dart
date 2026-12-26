@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -136,7 +137,8 @@ void menuPesan(BuildContext context, Map<String, dynamic> p,
       context: context,
       barrierDismissible: true,
       barrierLabel: tr('Tutup'),
-      barrierColor: Colors.black12,
+      // Di PC latar digelapkan supaya menu tidak bercampur dengan pesan.
+      barrierColor: Platform.isWindows ? Colors.black87 : Colors.black12,
       transitionDuration: const Duration(milliseconds: 220),
       transitionBuilder: (_, anim, __, child) {
         final halus = CurvedAnimation(parent: anim, curve: Curves.easeOut);
