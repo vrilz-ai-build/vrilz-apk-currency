@@ -236,8 +236,8 @@ class _HomeState extends State<Home> implements Segar {
             const ScanPage()),
         (tr('Tebak Kata'), tr('Teka-teki ngeselin'), Icons.psychology_rounded,
             Game(title: tr('Tebak Kata'), soal: tebakKata)),
-        (tr('Tebak Gambar'), tr('Baca emojinya'), Icons.emoji_emotions_rounded,
-            Game(title: tr('Tebak Gambar'), soal: tebakGambar)),
+        (tr('Tebak Gambar'), 'Kepalanya ditutup', Icons.emoji_emotions_rounded,
+            const TebakHewan()),
         ('HD-in', tr('Foto dan video'), Icons.hd_rounded,
             halaman('HD-in', const HdPage())),
         ('Cak Lontong', 'Jawabannya di luar nalar', Icons.lightbulb_rounded,
@@ -634,4 +634,126 @@ class _GameState extends State<Game> {
       ]),
     );
   }
+}
+
+/// Hewan gabungan buatan AI: kepalanya ditutup, badannya menipu.
+class TebakHewan extends StatefulWidget {
+  const TebakHewan({super.key});
+  @override
+  State<TebakHewan> createState() => _TebakHewanState();
+}
+
+class _TebakHewanState extends State<TebakHewan> {
+  static const hewan = {
+    'monyet': 'monkey', 'gajah': 'elephant', 'kucing': 'cat', 'anjing': 'dog',
+    'kuda': 'horse', 'sapi': 'cow', 'singa': 'lion', 'harimau': 'tiger',
+    'panda': 'panda', 'jerapah': 'giraffe', 'kelinci': 'rabbit',
+    'buaya': 'crocodile', 'bebek': 'duck', 'kambing': 'goat',
+  };
+  final input = TextEditingController();
+  String kepala = '', badan = '', url = '', info = '';
+  int skor = 0;
+  bool buka = false;
+
+  @override
+  void initState() {
+    super.initState();
+    baru();
+  }
+
+  void baru() {
+    final nama = hewan.keys.toList()..shuffle();
+    setState(() {
+      kepala = nama[0];
+      badan = nama[1];
+      buka = false;
+      info = '';
+      input.clear();
+      final teks = 'a funny hybrid animal with the head of a ${hewan[kepala]} '
+          'and the body of a ${hewan[badan]}, full body, front view, sitting, '
+          'head centered in the top third of the picture, plain background, photo';
+      url = 'https://image.pollinations.ai/prompt/${Uri.encodeComponent(teks)}'
+          '?width=768&height=768&seed=${DateTime.now().millisecondsSinceEpoch % 100000}';
+    });
+  }
+
+  void cek() {
+    if (buka) return;
+    final benar = input.text.trim().toLowerCase() == kepala;
+    setState(() {
+      if (benar) {
+        skor += 10;
+        buka = true;
+        info = 'Betul! Kepala $kepala, badan $badan';
+      } else {
+        info = 'Salah! Jangan ketipu badannya';
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text('Tebak Gambar • Skor $skor')),
+        body: ListView(padding: const EdgeInsets.all(20), children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: Image.network(
+                url,
+                key: ValueKey(url),
+                fit: BoxFit.cover,
+                // Penutup baru dipasang setelah gambarnya jadi.
+                frameBuilder: (_, gambar, frame, __) => frame == null
+                    ? const Center(child: CircularProgressIndicator())
+                    : LayoutBuilder(
+                        builder: (_, c) => Stack(fit: StackFit.expand, children: [
+                          gambar,
+                          if (!buka)
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              top: 0,
+                              height: c.maxHeight * 0.45,
+                              child: const ColoredBox(
+                                color: ink,
+                                child: Center(
+                                    child: Text('?',
+                                        style: TextStyle(
+                                            fontSize: 64, color: Colors.white))),
+                              ),
+                            ),
+                        ]),
+                      ),
+                errorBuilder: (_, __, ___) => const Center(
+                    child: Text('Gambar gagal. Tunggu 15 detik, lalu ganti gambar.',
+                        textAlign: TextAlign.center)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: input,
+            onSubmitted: (_) => cek(),
+            decoration: const InputDecoration(hintText: 'Ini kepala hewan apa?'),
+          ),
+          const SizedBox(height: 8),
+          Text(info, textAlign: TextAlign.center),
+          const SizedBox(height: 8),
+          FilledButton(onPressed: cek, child: const Text('Jawab')),
+          TextButton(
+              onPressed: () => setState(() {
+                    buka = true;
+                    info = 'Jawabannya $kepala (badannya $badan)';
+                  }),
+              child: const Text('Nyerah')),
+          TextButton(onPressed: baru, child: const Text('Ganti gambar')),
+        ]),
+      );
 }
