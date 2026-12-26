@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'bahasa.dart';
 import 'belum.dart';
 import 'chat.dart';
+import 'kaca.dart';
 import 'main.dart';
 import 'suara.dart';
 
@@ -81,7 +82,7 @@ Future<void> _simpanFoto(BuildContext context, String path) async {
     await Gal.putImageBytes(await db.storage.from('chat').download(path));
     if (context.mounted) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(tr('Foto disimpan ke galeri'))));
+          .showSnackBar(notifKaca(tr('Foto disimpan ke galeri')));
     }
   } catch (e) {
     if (context.mounted) pesanError(context, e);
@@ -372,26 +373,35 @@ Widget kepalaPesan(Map<String, dynamic> p, bool aku, String Function(String) nam
 }
 
 /// Bar "membalas ..." di atas kolom ketik.
-Widget barBalas(Balasan b, String nama, VoidCallback batal) => Container(
-      margin: const EdgeInsets.fromLTRB(10, 6, 10, 0),
-      padding: const EdgeInsets.only(left: 12),
-      decoration: BoxDecoration(
-          color: Colors.white, borderRadius: BorderRadius.circular(14)),
-      child: Row(children: [
-        const Icon(CupertinoIcons.reply, color: red, size: 18),
-        const SizedBox(width: 10),
-        Expanded(
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-              Text(nama,
-                  style: const TextStyle(
-                      color: red, fontWeight: FontWeight.w700, fontSize: 12)),
-              Text(b.isi, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ])),
-        IconButton(onPressed: batal, icon: const Icon(Icons.close, size: 18)),
-      ]),
+Widget barBalas(Balasan b, String nama, VoidCallback batal) => Padding(
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+      child: kacaCair(
+          r: 22,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 14),
+            child: Row(children: [
+              const Icon(CupertinoIcons.reply, color: red, size: 18),
+              const SizedBox(width: 10),
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                    Text(nama,
+                        style: const TextStyle(
+                            color: red,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12)),
+                    Text(b.isi,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: ink)),
+                  ])),
+              IconButton(
+                  onPressed: batal,
+                  icon: const Icon(Icons.close, size: 18, color: ink)),
+            ]),
+          )),
     );
 
 typedef _Tujuan = ({String nama, String? nomor, Object? grup});
@@ -483,7 +493,7 @@ Future<void> teruskan(BuildContext context, Map<String, dynamic> p) async {
     }
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${tr('Diteruskan ke')} ${t.nama}')));
+          notifKaca('${tr('Diteruskan ke')} ${t.nama}'));
     }
   } catch (e) {
     if (context.mounted) pesanError(context, e);
