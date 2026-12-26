@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'bahasa.dart';
+import 'kaca.dart';
 import 'main.dart';
 
 SupabaseClient get db => Supabase.instance.client;
@@ -72,65 +72,25 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   static int tab = 0;
 
-  Widget item(int i, IconData icon, String label) => Expanded(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => setState(() => tab = i),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
-            margin: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: tab == i ? Colors.white.withAlpha(210) : null,
-              borderRadius: BorderRadius.circular(30),
-            ),
-            child:
-                Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(icon, color: tab == i ? red : ink),
-              Text(label,
-                  style: TextStyle(fontSize: 11, color: tab == i ? red : ink)),
-            ]),
-          ),
-        ),
-      );
-
   @override
-  Widget build(BuildContext context) => Scaffold(
-        extendBody: true,
-        body: switch (tab) {
-          0 => const Home(),
-          1 => const ChatPage(),
-          2 => const StatusPage(),
-          _ => const Pengaturan(),
-        },
-        bottomNavigationBar: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(36),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                child: Container(
-                  height: 70,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Colors.white.withAlpha(170),
-                          const Color(0x40C8102E),
-                        ]),
-                    borderRadius: BorderRadius.circular(36),
-                    border: Border.all(color: Colors.white, width: 1.2),
-                  ),
-                  child: Row(children: [
-                    item(0, CupertinoIcons.house_fill, tr('Beranda')),
-                    item(1, CupertinoIcons.chat_bubble_2_fill, 'Chat'),
-                    item(2, Icons.donut_large, tr('Status')),
-                    item(3, CupertinoIcons.gear_solid, tr('Pengaturan')),
-                  ]),
-                ),
-              ),
-            ),
+  Widget build(BuildContext context) => Latar(
+        child: Scaffold(
+          extendBody: true,
+          body: switch (tab) {
+            0 => const Home(),
+            1 => const ChatPage(),
+            2 => const StatusPage(),
+            _ => const Pengaturan(),
+          },
+          bottomNavigationBar: NavKaca(
+            tab: tab,
+            onTap: (i) => setState(() => tab = i),
+            items: [
+              (CupertinoIcons.house_fill, tr('Beranda')),
+              (CupertinoIcons.chat_bubble_2_fill, 'Chat'),
+              (Icons.donut_large, tr('Status')),
+              (CupertinoIcons.gear_solid, tr('Pengaturan')),
+            ],
           ),
         ),
       );
@@ -262,7 +222,7 @@ class _ChatPageState extends State<ChatPage> {
                                       onPressed: daftar),
                               ]),
                             ),
-                            ListTile(
+                            tileKaca(ListTile(
                               leading: const CircleAvatar(
                                   backgroundColor: red,
                                   child: Icon(Icons.auto_awesome,
@@ -278,10 +238,10 @@ class _ChatPageState extends State<ChatPage> {
                               subtitle: Text(tr('Asisten AI • tanya apa saja')),
                               onTap: () => Navigator.push(context,
                                   CupertinoPageRoute(builder: (_) => const RoomAi())),
-                            ),
+                            )),
                             const Divider(height: 1),
                             for (final n in semua)
-                              ListTile(
+                              tileKaca(ListTile(
                                 leading: const CircleAvatar(
                                     child: Icon(CupertinoIcons.person_fill)),
                                 title: Text(kontak[n] ?? n),
@@ -300,7 +260,7 @@ class _ChatPageState extends State<ChatPage> {
                                             saya: aktif!,
                                             dia: n,
                                             nama: kontak[n] ?? n))),
-                              ),
+                              )),
                           ]);
                     }),
     );
@@ -345,7 +305,7 @@ class _StatusPageState extends State<StatusPage> {
     }
   }
 
-  Widget baris(List<Map<String, dynamic>> list, String nama) => ListTile(
+  Widget baris(List<Map<String, dynamic>> list, String nama) => tileKaca(ListTile(
         leading: Container(
           padding: const EdgeInsets.all(2.5),
           decoration: const BoxDecoration(shape: BoxShape.circle, color: red),
@@ -356,7 +316,7 @@ class _StatusPageState extends State<StatusPage> {
         title: Text(nama),
         onTap: () => Navigator.push(context,
             CupertinoPageRoute(builder: (_) => LihatCerita(list: list, nama: nama))),
-      );
+      ));
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -372,14 +332,14 @@ class _StatusPageState extends State<StatusPage> {
               return ListView(
                   padding: const EdgeInsets.only(bottom: 110),
                   children: [
-                    ListTile(
+                    tileKaca(ListTile(
                       leading: const CircleAvatar(
                           backgroundColor: red,
                           child: Icon(Icons.add, color: Colors.white)),
                       title: Text(tr('Tambah status')),
                       subtitle: Text(tr('Hilang setelah 24 jam')),
                       onTap: tambahCerita,
-                    ),
+                    )),
                     if (milikku != null) baris(milikku, tr('Status saya')),
                     const Divider(height: 1),
                     for (final e in orang.entries)
@@ -734,9 +694,9 @@ class _PengaturanState extends State<Pengaturan> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: CupertinoColors.systemGroupedBackground,
+        backgroundColor: Colors.transparent,
         appBar: AppBar(
-            backgroundColor: CupertinoColors.systemGroupedBackground,
+            backgroundColor: Colors.transparent,
             title: Text(tr('Pengaturan'))),
         body: ListView(padding: const EdgeInsets.only(bottom: 120), children: [
           const SizedBox(height: 12),
@@ -771,12 +731,16 @@ class _PengaturanState extends State<Pengaturan> {
                   child: Text(profil?['nama'] as String? ?? '...',
                       style: const TextStyle(fontWeight: FontWeight.w700, color: ink)))),
           CupertinoListSection.insetGrouped(
+              backgroundColor: Colors.transparent,
+              decoration: hiasanKaca(20),
               header: Text(tr('AKUN')),
               children: [
                 CupertinoListTile(
                     title: Text(db.auth.currentUser?.email ?? '')),
               ]),
           CupertinoListSection.insetGrouped(
+              backgroundColor: Colors.transparent,
+              decoration: hiasanKaca(20),
               header: Text(tr('PRIVASI & KEAMANAN')),
               footer: Text(
                   tr('Kalau dimatikan, orang yang kamu ajak chat cuma lihat centang abu-abu (terkirim), tidak tahu kamu sudah baca.')),
@@ -787,7 +751,9 @@ class _PengaturanState extends State<Pengaturan> {
                         value: profil?['centang_biru'] as bool? ?? true,
                         onChanged: profil == null ? null : ubahPrivasi)),
               ]),
-          CupertinoListSection.insetGrouped(children: [
+          CupertinoListSection.insetGrouped(
+              backgroundColor: Colors.transparent,
+              decoration: hiasanKaca(20),children: [
             CupertinoListTile(
               title: Text(tr('Bahasa')),
               additionalInfo: Text(daftarBahasa[bahasa.value]!),
@@ -796,6 +762,8 @@ class _PengaturanState extends State<Pengaturan> {
             ),
           ]),
           CupertinoListSection.insetGrouped(
+              backgroundColor: Colors.transparent,
+              decoration: hiasanKaca(20),
               header: Text(tr('AJAK TEMAN')),
               children: [
                 CupertinoListTile(
@@ -807,7 +775,9 @@ class _PengaturanState extends State<Pengaturan> {
                           'Download APK-nya: GANTI_LINK_DOWNLOAD_KAMU_DI_SINI')),
                 ),
               ]),
-          CupertinoListSection.insetGrouped(children: [
+          CupertinoListSection.insetGrouped(
+              backgroundColor: Colors.transparent,
+              decoration: hiasanKaca(20),children: [
             CupertinoListTile(
                 title: Text(tr('Keluar'), style: TextStyle(color: red)),
                 onTap: () => db.auth.signOut()),
