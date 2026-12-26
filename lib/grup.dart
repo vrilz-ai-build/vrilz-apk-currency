@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import 'bahasa.dart';
 import 'balas.dart';
 import 'belum.dart';
+import 'wallpaper.dart';
 import 'chat.dart';
 import 'kaca.dart';
 import 'main.dart';
@@ -497,7 +498,8 @@ class _RoomGrupState extends State<RoomGrup> {
   }
 
   @override
-  Widget build(BuildContext context) => Latar(
+  Widget build(BuildContext context) => LatarChat(
+        kunci: kunciGrup(widget.grup['id']),
         child: Scaffold(
         backgroundColor: Colors.transparent,
         extendBodyBehindAppBar: true,
@@ -506,6 +508,9 @@ class _RoomGrupState extends State<RoomGrup> {
             nama: widget.grup['nama'],
             onTap: info,
             aksi: [
+              IconButton(
+                  onPressed: () => menuWallpaper(context, kunciGrup(widget.grup['id'])),
+                  icon: const Icon(CupertinoIcons.photo)),
               IconButton(
                   onPressed: info,
                   icon: const Icon(CupertinoIcons.info_circle)),
