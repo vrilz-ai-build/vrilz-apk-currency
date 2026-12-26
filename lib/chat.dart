@@ -57,23 +57,26 @@ Future<String?> unggah(String bucket, XFile file) async {
   return path;
 }
 
-Future<XFile?> pilihFoto(BuildContext context) => showCupertinoModalPopup<XFile?>(
+Future<XFile?> pilihFoto(BuildContext context) async {
+  // Popup hanya mengembalikan pilihan sumber; foto diambil setelah popup tertutup.
+  final sumber = await showCupertinoModalPopup<ImageSource>(
       context: context,
       builder: (c) => CupertinoActionSheet(
-        actions: [
-          CupertinoActionSheetAction(
-              onPressed: () => Navigator.pop(
-                  c, ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 80, maxWidth: 1440)),
-              child: Text(tr('Kamera'))),
-          CupertinoActionSheetAction(
-              onPressed: () => Navigator.pop(
-                  c, ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 80, maxWidth: 1440)),
-              child: Text(tr('Galeri'))),
-        ],
-        cancelButton: CupertinoActionSheetAction(
-            onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
-      ),
-    ).then((v) => v as Future<XFile?>?).then((f) => f);
+            actions: [
+              CupertinoActionSheetAction(
+                  onPressed: () => Navigator.pop(c, ImageSource.camera),
+                  child: Text(tr('Kamera'))),
+              CupertinoActionSheetAction(
+                  onPressed: () => Navigator.pop(c, ImageSource.gallery),
+                  child: Text(tr('Galeri'))),
+            ],
+            cancelButton: CupertinoActionSheetAction(
+                onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
+          ));
+  if (sumber == null) return null;
+  return ImagePicker()
+      .pickImage(source: sumber, imageQuality: 80, maxWidth: 1440);
+}
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
