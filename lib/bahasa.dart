@@ -31,7 +31,7 @@ Future<void> muatBahasa() async {
 String tr(String s) {
   if (bahasa.value == 'id') return s;
   final i = const ['en', 'ms', 'ar', 'es', 'zh'].indexOf(bahasa.value);
-  return (i >= 0 ? _kata[s]?[i] : _ai[s]) ?? s;
+  return (i >= 0 ? (_kata[s]?[i]) : _ai[s]) ?? s;
 }
 
 Future<void> _ganti(BuildContext context, String kode) async {
