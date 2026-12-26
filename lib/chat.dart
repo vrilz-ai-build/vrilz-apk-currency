@@ -692,13 +692,16 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                                 backgroundColor: red,
                                 child: Icon(Icons.auto_awesome,
                                     color: Colors.white)),
-                            title: Row(children: const [
-                              Text('VrilzzHub Meta',
+                            title: Row(children: [
+                              const Text('VrilzzHub Meta',
                                   style:
                                       TextStyle(fontWeight: FontWeight.w700)),
-                              SizedBox(width: 4),
-                              Icon(Icons.verified,
-                                  color: Colors.blue, size: 17),
+                              GestureDetector(
+                                  onTap: () =>
+                                      profilAsisten(context, mulai: tanyaAi),
+                                  child: const Padding(
+                                      padding: EdgeInsets.only(left: 4),
+                                      child: centangDev)),
                             ]),
                             subtitle: Text(tr('Asisten AI • tanya apa saja')),
                             onTap: tanyaAi,
@@ -1517,11 +1520,14 @@ class _RoomAiState extends State<RoomAi> {
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: const Color(0xFFF7F1F2),
         appBar: AppBar(
-            title: Row(children: const [
-              Text('VrilzzHub Meta'),
-              SizedBox(width: 6),
-              Icon(Icons.verified, color: Colors.blue, size: 18),
-            ]),
+            title: InkWell(
+              onTap: () => profilAsisten(context),
+              child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                Flexible(child: Text('VrilzzHub Meta')),
+                SizedBox(width: 6),
+                centangDev,
+              ]),
+            ),
             actions: [
               IconButton(
                   onPressed: busy ? null : hapus,
