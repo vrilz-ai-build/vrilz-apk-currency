@@ -112,24 +112,72 @@ void menuPesan(BuildContext context, Map<String, dynamic> p,
       });
 }
 
-/// Geser pesan ke kanan untuk membalas.
+/// Geser pesan ke kanan untuk membalas. Geserannya dibatasi seperti di chat
+/// pada umumnya, lalu pesan balik lagi ke tempatnya.
 Widget geserBalas(
         {required Key key,
         required VoidCallback balas,
         required Widget child}) =>
-    Dismissible(
-      key: key,
-      direction: DismissDirection.startToEnd,
-      dismissThresholds: const {DismissDirection.startToEnd: 0.2},
-      confirmDismiss: (_) async {
-        balas();
-        return false; // pesan kembali ke tempatnya, tidak dihapus
-      },
-      background: const Align(
-          alignment: Alignment.centerLeft,
-          child: Icon(CupertinoIcons.reply, color: red)),
-      child: child,
-    );
+    _GeserBalas(key: key, balas: balas, child: child);
+
+class _GeserBalas extends StatefulWidget {
+  const _GeserBalas({super.key, required this.balas, required this.child});
+  final VoidCallback balas;
+  final Widget child;
+  @override
+  State<_GeserBalas> createState() => _GeserBalasState();
+}
+
+class _GeserBalasState extends State<_GeserBalas> {
+  static const _batas = 64.0; // paling jauh pesan bisa digeser
+  static const _picu = 44.0; // lewat titik ini = balas
+  double jarak = 0;
+  bool ditarik = false;
+
+  void geser(DragUpdateDetails d) {
+    final baru = (jarak + d.delta.dx).clamp(0.0, _batas);
+    if (jarak < _picu && baru >= _picu) HapticFeedback.lightImpact();
+    setState(() {
+      jarak = baru;
+      ditarik = true;
+    });
+  }
+
+  void lepas({bool batal = false}) {
+    final kena = !batal && jarak >= _picu;
+    setState(() {
+      jarak = 0;
+      ditarik = false;
+    });
+    if (kena) widget.balas();
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragUpdate: geser,
+        onHorizontalDragEnd: (_) => lepas(),
+        onHorizontalDragCancel: () => lepas(batal: true),
+        child: Stack(children: [
+          Positioned.fill(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Opacity(
+                opacity: (jarak / _picu).clamp(0.0, 1.0),
+                child: const Icon(CupertinoIcons.reply, color: red, size: 22),
+              ),
+            ),
+          ),
+          AnimatedContainer(
+            // ikut jari tanpa jeda, baliknya pakai animasi
+            duration: Duration(milliseconds: ditarik ? 0 : 180),
+            curve: Curves.easeOut,
+            transform: Matrix4.translationValues(jarak, 0, 0),
+            child: widget.child,
+          ),
+        ]),
+      );
+}
 
 /// Kotak kutipan dan label "Diteruskan" di dalam gelembung.
 Widget kepalaPesan(Map<String, dynamic> p, bool aku, String Function(String) nama) {
