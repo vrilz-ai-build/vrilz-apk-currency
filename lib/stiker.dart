@@ -91,6 +91,51 @@ Future<bool> buatStiker(BuildContext context) async {
   }
 }
 
+/// Ketuk stiker di chat: tawarkan simpan ke koleksi sendiri (favorit).
+/// Namanya tetap nama dari pembuat, diambil dari isi pesan "💟 nama".
+Future<void> tawariFavorit(
+    BuildContext context, String path, String isiPesan) async {
+  var nama = isiPesan.replaceFirst('💟', '').trim();
+  if (nama.isEmpty) nama = 'Stiker';
+  final ya = await showCupertinoModalPopup<bool>(
+      context: context,
+      builder: (c) => CupertinoActionSheet(
+            title: Text(nama),
+            actions: [
+              CupertinoActionSheetAction(
+                  onPressed: () => Navigator.pop(c, true),
+                  child: Text(tr('Tambah ke Favorit'))),
+            ],
+            cancelButton: CupertinoActionSheetAction(
+                onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
+          ));
+  if (ya != true || !context.mounted) return;
+  try {
+    final isi = await db.storage.from('chat').download(path);
+    final gif = path.endsWith('.gif');
+    final kode = base64Url.encode(utf8.encode(nama));
+    final ekor = '.$kode.${gif ? 'gif' : 'png'}';
+    // Nama dan ukuran sama berarti stiker ini sudah disimpan.
+    final punya = await db.storage.from('chat').list(path: _folder);
+    final ada = punya.any(
+        (f) => f.name.endsWith(ekor) && f.metadata?['size'] == isi.length);
+    if (!ada) {
+      await db.storage.from('chat').uploadBinary(
+          '$_folder/${DateTime.now().millisecondsSinceEpoch}$ekor', isi,
+          fileOptions:
+              FileOptions(contentType: gif ? 'image/gif' : 'image/png'));
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr(ada
+              ? 'Stiker sudah ada di favorit'
+              : 'Ditambahkan ke favorit'))));
+    }
+  } catch (e) {
+    if (context.mounted) pesanError(context, e);
+  }
+}
+
 /// Kisi stiker dengan nama. Buat dan hapus hanya di Pengaturan (pilih == null).
 class KisiStiker extends StatefulWidget {
   const KisiStiker({super.key, this.pilih});
