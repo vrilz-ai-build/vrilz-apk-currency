@@ -242,8 +242,14 @@ class _HomeState extends State<Home> implements Segar {
             halaman('HD-in', const HdPage())),
         ('Cak Lontong', 'Jawabannya di luar nalar', Icons.lightbulb_rounded,
             const Game(title: 'Cak Lontong', soal: cakLontong)),
-        ('Ubot', 'Bot WhatsApp & Telegram', Icons.smart_toy_rounded,
+        ('Ubot', 'WA & Telegram', Icons.smart_toy_rounded,
             const UbotPage()),
+        (
+          'Buy VPS',
+          'Coming Soon',
+          Icons.dns_rounded,
+          halaman('Buy VPS', const Center(child: Text('Segera hadir')))
+        ),
       ];
 
   Widget menuSamping(BuildContext context) => Drawer(
@@ -370,7 +376,11 @@ class _HomeState extends State<Home> implements Segar {
                   Expanded(child: petak(fitur[3])),
                 ]),
                 const SizedBox(height: 14),
-                petak(fitur[5]),
+                Row(children: [
+                  Expanded(child: petak(fitur[5])),
+                  const SizedBox(width: 14),
+                  Expanded(child: petak(fitur[6])),
+                ]),
               ]),
         ),
       );
