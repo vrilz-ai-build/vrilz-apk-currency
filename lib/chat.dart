@@ -49,8 +49,11 @@ void pesanError(BuildContext c, Object e) {
 
 Widget fotoBulat(String? path, [double r = 20]) => CircleAvatar(
       radius: r,
-      foregroundImage:
-          path == null ? null : NetworkImage(urlFoto(path, 'avatars')!),
+      // Di-decode kecil saja: foto asli 1440px boros memori untuk bulatan ini.
+      foregroundImage: path == null
+          ? null
+          : ResizeImage(NetworkImage(urlFoto(path, 'avatars')!),
+              width: (r * 6).round()),
       child: Icon(CupertinoIcons.person_fill, size: r),
     );
 
@@ -585,7 +588,7 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                             child: FilledButton(
                                 onPressed: daftar,
                                 child: Text(tr('Daftar, dapatkan nomor'))),
-                          )
+                          ),
                         for (final disemat in const [true, false]) ...[
                           if (aktif != null)
                             DaftarGrup(
@@ -959,7 +962,9 @@ class _FotoChatState extends State<FotoChat> {
                     child: widget.path.endsWith('.gif')
                         ? GambarDiam(snap.data!)
                         : Image.network(snap.data!,
-                            fit: BoxFit.cover, gaplessPlayback: true)),
+                            fit: BoxFit.cover,
+                            cacheWidth: 660,
+                            gaplessPlayback: true)),
                 if (widget.path.endsWith('.gif'))
                   const Positioned(
                       top: 6,
@@ -1016,14 +1021,19 @@ class _RoomState extends State<Room> {
     profilSaya().then((p) => setState(() => centangBiruSaya = p['centang_biru'] as bool));
   }
 
+  bool menandai = false;
+
   Future<void> tandaiDibaca(List<Map<String, dynamic>> isi) async {
-    if (!centangBiruSaya) return;
+    if (!centangBiruSaya || menandai || !mounted) return;
     if (!isi.any((p) => p['ke'] == widget.saya && p['dibaca'] == null)) return;
+    menandai = true;
     try {
       await db.rpc('tandai_dibaca',
           params: {'pengirim': widget.dia, 'penerima': widget.saya});
     } catch (e) {
       debugPrint('Gagal menandai dibaca: $e');
+    } finally {
+      menandai = false;
     }
   }
 
@@ -1094,10 +1104,12 @@ class _RoomState extends State<Room> {
                     // Saat koneksi putus sebentar, chat lama tetap tampil.
                     if (snap.hasData) semuaPesan = snap.data!;
                     final isi = [
-                      for (final p in semuaPesan.where((p) => !tersembunyi(p)))
-                        if ((p['dari'] == widget.saya &&
-                                p['ke'] == widget.dia) ||
-                            (p['dari'] == widget.dia && p['ke'] == widget.saya))
+                      for (final p in semuaPesan)
+                        if (((p['dari'] == widget.saya &&
+                                    p['ke'] == widget.dia) ||
+                                (p['dari'] == widget.dia &&
+                                    p['ke'] == widget.saya)) &&
+                            !tersembunyi(p))
                           p
                     ];
                     WidgetsBinding.instance.addPostFrameCallback((_) {
