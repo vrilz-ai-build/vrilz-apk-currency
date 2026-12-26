@@ -89,3 +89,87 @@ void profilDeveloper(BuildContext context,
         ),
       ),
     );
+
+/// Kartu profil VrilzzHub Meta. [mulai] dijalankan setelah kartu ditutup.
+void profilAsisten(BuildContext context, {VoidCallback? mulai}) {
+  Widget baris(IconData ikon, String judul, String isi) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          CircleAvatar(
+              radius: 19,
+              backgroundColor: const Color(0xFFF9DDE1),
+              child: Icon(ikon, color: redDark, size: 20)),
+          const SizedBox(width: 12),
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Text(judul,
+                    style: const TextStyle(
+                        color: ink, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(isi,
+                    style: const TextStyle(
+                        color: Colors.black54, fontSize: 13, height: 1.4)),
+              ])),
+        ]),
+      );
+
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    backgroundColor: Colors.white,
+    builder: (c) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const CircleAvatar(
+              radius: 44,
+              backgroundColor: red,
+              child: Icon(Icons.auto_awesome, color: Colors.white, size: 40)),
+          const SizedBox(height: 12),
+          const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Flexible(
+                child: Text('VrilzzHub Meta',
+                    style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: ink))),
+            SizedBox(width: 6),
+            centangDev,
+          ]),
+          const SizedBox(height: 4),
+          const Text('Asisten AI resmi VrilzzSert',
+              style: TextStyle(color: redDark, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 18),
+          const Text(
+              'Lagi buntu, bingung mulai dari mana, atau cuma ada satu hal '
+              'kecil yang mengganjal? Taruh saja di sini. Tidak perlu '
+              'kalimat yang rapi, dan tidak ada pertanyaan yang terlalu '
+              'sepele. Kita urai pelan-pelan, satu per satu.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.black87, height: 1.6)),
+          const SizedBox(height: 20),
+          baris(Icons.favorite_border, 'Santai saja',
+              'Boleh tanya ulang sampai benar-benar paham.'),
+          baris(Icons.lightbulb_outline, 'Teman cari jalan',
+              'Bantu cari ide, merapikan tulisan, dan menjawab soal.'),
+          baris(Icons.info_outline, 'Jujur ya',
+              'Aku bot AI dan bisa keliru. Cek lagi untuk hal yang penting.'),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: red),
+                onPressed: () {
+                  Navigator.pop(c);
+                  mulai?.call();
+                },
+                child: const Text('Mulai ngobrol')),
+          ),
+        ]),
+      ),
+    ),
+  );
+}
