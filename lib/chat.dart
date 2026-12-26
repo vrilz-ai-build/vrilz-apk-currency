@@ -16,6 +16,7 @@ import 'belum.dart';
 import 'wallpaper.dart';
 import 'grup.dart';
 import 'pratinjau.dart';
+import 'privasi.dart';
 import 'kaca.dart';
 import 'main.dart';
 import 'stiker.dart';
@@ -38,7 +39,20 @@ Future<List<String>> nomorSaya() async => [
 Future<Map<String, dynamic>> profilSaya() async {
   final uid = db.auth.currentUser!.id;
   final ada = await db.from('profil').select().eq('user_id', uid).maybeSingle();
-  if (ada != null) return ada;
+  if (ada != null) {
+    try {
+      final p = await db
+          .from('foto_privasi')
+          .select('mode,foto')
+          .eq('user_id', uid)
+          .maybeSingle();
+      // Foto sendiri tetap tampil walaupun disembunyikan dari orang lain.
+      if (p != null) return {...ada, 'foto': p['foto'], 'foto_mode': p['mode']};
+    } catch (e) {
+      debugPrint('Gagal memuat privasi foto: $e');
+    }
+    return ada;
+  }
   final nama = db.auth.currentUser?.userMetadata?['full_name'] as String? ?? tr('Pengguna');
   await db.from('profil').insert({'user_id': uid, 'nama': nama});
   return {'user_id': uid, 'nama': nama, 'foto': null, 'centang_biru': true};
@@ -323,10 +337,13 @@ class _ChatPageState extends State<ChatPage> implements Segar {
           for (final r in k) r['number'] as String: r['nama'] as String
         };
       });
-      final f = await db.rpc('foto_nomor') as List;
+      final f = await fotoNomorTerlihat();
       if (!mounted) return;
       setState(() => fotoNomor = {
-            for (final r in f) r['number'] as String: r['foto'] as String?
+            // Dibalik supaya foto khusus (urutan awal) yang menang.
+            for (final r in f.reversed)
+              if (r['foto'] != null)
+                r['number'] as String: r['foto'] as String?
           });
     } catch (e) {
       if (mounted) pesanError(context, e);
@@ -1616,13 +1633,9 @@ class _PengaturanState extends State<Pengaturan> implements Segar {
     try {
       final path = await unggah('avatars', foto)
           .timeout(const Duration(seconds: 60));
-      // .single() membuat error muncul kalau profil tidak ikut berubah
-      final baru = await db
-          .from('profil')
-          .update({'foto': path})
-          .eq('user_id', db.auth.currentUser!.id)
-          .select()
-          .single();
+      // Lewat server supaya pengaturan privasinya tetap berlaku.
+      await db.rpc('atur_foto', params: {'p_foto': path});
+      final baru = await profilSaya();
       if (!mounted) return;
       setState(() => profil = baru);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1735,6 +1748,17 @@ class _PengaturanState extends State<Pengaturan> implements Segar {
                     trailing: CupertinoSwitch(
                         value: profil?['centang_biru'] as bool? ?? true,
                         onChanged: profil == null ? null : ubahPrivasi)),
+                CupertinoListTile(
+                  title: Text(tr('Foto profil')),
+                  additionalInfo:
+                      Text(tr(modeFoto[profil?['foto_mode'] ?? 'semua']!)),
+                  trailing: const CupertinoListTileChevron(),
+                  onTap: () async {
+                    if (!await aturPrivasiFoto(context)) return;
+                    final p = await profilSaya();
+                    if (mounted) setState(() => profil = p);
+                  },
+                ),
               ]),
           CupertinoListSection.insetGrouped(
               backgroundColor: Colors.transparent,
