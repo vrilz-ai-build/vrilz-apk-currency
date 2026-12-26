@@ -17,6 +17,7 @@ import 'wallpaper.dart';
 import 'grup.dart';
 import 'kaca.dart';
 import 'main.dart';
+import 'stiker.dart';
 import 'suara.dart';
 import 'waktu.dart';
 
@@ -956,8 +957,8 @@ class _FotoChatState extends State<FotoChat> {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 220,
-        height: 220,
+        width: widget.path.contains('.stiker.') ? 140 : 220,
+        height: widget.path.contains('.stiker.') ? 140 : 220,
         child: FutureBuilder<String>(
           future: url,
           builder: (context, snap) {
@@ -988,13 +989,17 @@ class _FotoChatState extends State<FotoChat> {
               child: Stack(fit: StackFit.expand, children: [
                 ClipRRect(
                     borderRadius: BorderRadius.circular(14),
-                    child: widget.path.endsWith('.gif')
+                    child: widget.path.contains('.stiker.')
+                        ? Image.network(snap.data!,
+                            fit: BoxFit.contain, gaplessPlayback: true)
+                        : widget.path.endsWith('.gif')
                         ? GambarDiam(snap.data!)
                         : Image.network(snap.data!,
                             fit: BoxFit.cover,
                             cacheWidth: 660,
                             gaplessPlayback: true)),
-                if (widget.path.endsWith('.gif'))
+                if (widget.path.endsWith('.gif') &&
+                    !widget.path.contains('.stiker.'))
                   const Positioned(
                       top: 6,
                       left: 6,
@@ -1102,6 +1107,16 @@ class _RoomState extends State<Room> {
     }
   }
 
+  Future<void> kirimFile(String path) => db.from('pesan').insert({
+        'dari': widget.saya,
+        'ke': widget.dia,
+        'isi': '📄 ${path.split('/').last}',
+        'file': path
+      });
+
+  Future<void> kirimStiker(String path, String nama) => db.from('pesan').insert(
+      {'dari': widget.saya, 'ke': widget.dia, 'isi': '💟 $nama', 'foto': path});
+
   Future<void> terjemahkan(String isi) async {
     showCupertinoDialog(
         context: context,
@@ -1140,11 +1155,9 @@ class _RoomState extends State<Room> {
                   onPressed: () => menuWallpaper(context, kunciPribadi(widget.saya, widget.dia)),
                   icon: const Icon(CupertinoIcons.photo)),
             ]),
-        body: SafeArea(
-          top: false,
-          child: Column(children: [
-            Expanded(
-              child: StreamBuilder<List<Map<String, dynamic>>>(
+        resizeToAvoidBottomInset: false,
+        extendBody: true,
+        body: StreamBuilder<List<Map<String, dynamic>>>(
                   stream: stream,
                   builder: (context, snap) {
                     // Saat koneksi putus sebentar, chat lama tetap tampil.
@@ -1168,7 +1181,10 @@ class _RoomState extends State<Room> {
                     return ListView.builder(
                         reverse: true,
                         padding: EdgeInsets.fromLTRB(
-                            12, MediaQuery.paddingOf(context).top + 8, 12, 12),
+                            12,
+                            MediaQuery.paddingOf(context).top + 8,
+                            12,
+                            MediaQuery.paddingOf(context).bottom + 12),
                         itemCount: isi.length,
                         // Pesan lama tidak dibangun ulang saat ada pesan baru.
                         findChildIndexCallback: (key) {
@@ -1178,6 +1194,7 @@ class _RoomState extends State<Room> {
                         itemBuilder: (_, i) {
                           final p = isi[i];
                           final aku = p['dari'] == widget.saya;
+                          final stiker = adalahStiker(p);
                           final dibaca = p['dibaca'] != null;
                           final sampai = dibaca || p['diterima'] != null;
                           // Centang terkirim atau dibaca.
@@ -1195,13 +1212,15 @@ class _RoomState extends State<Room> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 14, vertical: 10),
                                 decoration: BoxDecoration(
-                                    color: aku ? red : Colors.white,
+                                    color: stiker
+                                        ? Colors.transparent
+                                        : aku ? red : Colors.white,
                                     borderRadius: BorderRadius.circular(20)),
                                 child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.end,
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      kepalaPesan(p, aku, namaPengirim),
+                                      kepalaPesan(p, aku && !stiker, namaPengirim),
                                       isiPesan(p, aku,
                                           bawah: Row(
                                               mainAxisSize: MainAxisSize.min,
@@ -1210,12 +1229,14 @@ class _RoomState extends State<Room> {
                                                 if (aku) tanda,
                                               ])),
                                       if (p['audio'] == null)
-                                        Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              jamPesan(p, aku),
-                                              if (aku) tanda,
-                                            ]),
+                                        labelStiker(
+                                            stiker,
+                                            Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  jamPesan(p, aku || stiker),
+                                                  if (aku) tanda,
+                                                ])),
                                     ]),
                               );
                           final baris = geserBalas(
@@ -1240,7 +1261,7 @@ class _RoomState extends State<Room> {
                               child: denganTanggal(isi, i, baris));
                         });
                   }),
-            ),
+        bottomNavigationBar: bawahChat(context, [
             if (balasan != null)
               barBalas(balasan!, namaPengirim(balasan!.dari),
                   () => setState(() => balasan = null)),
@@ -1248,11 +1269,13 @@ class _RoomState extends State<Room> {
                 teks: teks,
                 fokus: fokus,
                 petunjuk: tr('Pesan'),
+                tambah: TombolTambah(
+                    kirimFoto: kirimFoto, kirimFile: kirimFile),
+                stiker: () => pilihStiker(context, kirimStiker),
                 kamera: TombolFoto(kirim: kirimFoto),
                 mikrofon: TombolSuara(kirim: kirimSuara),
                 kirim: kirim),
-          ]),
-        ),
+        ]),
       ));
 }
 
@@ -1643,6 +1666,12 @@ class _PengaturanState extends State<Pengaturan> implements Segar {
           CupertinoListSection.insetGrouped(
               backgroundColor: Colors.transparent,
               decoration: hiasanKaca(20),children: [
+            CupertinoListTile(
+              title: Text(tr('Stiker saya')),
+              trailing: const CupertinoListTileChevron(),
+              onTap: () => Navigator.push(context,
+                  CupertinoPageRoute(builder: (_) => const HalamanStiker())),
+            ),
             CupertinoListTile(
               title: Text(tr('Bahasa')),
               additionalInfo: Text(daftarBahasa[bahasa.value]!),
