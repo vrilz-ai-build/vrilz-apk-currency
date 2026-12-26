@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'bahasa.dart';
 import 'balas.dart';
+import 'belum.dart';
 import 'chat.dart';
 import 'kaca.dart';
 import 'main.dart';
@@ -186,15 +187,61 @@ class DaftarGrup extends StatelessWidget {
           future: db.from('grup').select(),
           builder: (context, snap) => Column(children: [
                 for (final g in snap.data ?? <Map<String, dynamic>>[])
-                  tileKaca(ListTile(
-                    leading: fotoBulat(g['foto'] as String?),
-                    title: Text(g['nama']),
-                    subtitle: Text(g['deskripsi'],
-                        maxLines: 1, overflow: TextOverflow.ellipsis),
-                    onTap: () => Navigator.push(context,
-                        CupertinoPageRoute(builder: (_) => RoomGrup(grup: g))),
-                  )),
+                  BarisGrup(key: ValueKey(g['id']), grup: g),
               ])));
+}
+
+/// Satu grup di daftar chat, lengkap dengan angka pesan belum dibaca.
+class BarisGrup extends StatefulWidget {
+  const BarisGrup({super.key, required this.grup});
+  final Map<String, dynamic> grup;
+  @override
+  State<BarisGrup> createState() => _BarisGrupState();
+}
+
+class _BarisGrupState extends State<BarisGrup> {
+  late final stream = db
+      .from('pesan_grup')
+      .stream(primaryKey: ['id'])
+      .eq('grup_id', widget.grup['id'])
+      .order('id', ascending: false)
+      .limit(100);
+
+  int hitung(List<Map<String, dynamic>>? isi) {
+    final c = catatan;
+    if (c == null || isi == null) return 0;
+    final kunci = kunciGrup(widget.grup['id']);
+    final sampai = c.getInt(kunci);
+    if (sampai == null) {
+      c.setInt(kunci, idTerbaru(isi));
+      return 0;
+    }
+    final uid = db.auth.currentUser!.id;
+    return isi
+        .where((p) => p['user_id'] != uid && idPesan(p) > sampai)
+        .length;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = widget.grup;
+    return StreamBuilder<List<Map<String, dynamic>>>(
+        stream: stream,
+        builder: (context, snap) => ValueListenableBuilder(
+            valueListenable: sudahBaca,
+            builder: (_, __, ___) {
+              final n = hitung(snap.data);
+              return tileKaca(ListTile(
+                leading: fotoBulat(g['foto'] as String?),
+                title: Text(g['nama']),
+                subtitle: Text(g['deskripsi'],
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                trailing: n > 0 ? angkaBelum(n) : null,
+                onTap: () => Navigator.push(context,
+                    CupertinoPageRoute(builder: (_) => RoomGrup(grup: g))),
+              ));
+            }));
+  }
 }
 
 class RoomGrup extends StatefulWidget {
@@ -351,6 +398,11 @@ class _RoomGrupState extends State<RoomGrup> {
                   stream: stream,
                   builder: (context, snap) {
                     final isi = snap.data ?? <Map<String, dynamic>>[];
+                    if (snap.hasData) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) =>
+                          tandaiSampai(
+                              kunciGrup(widget.grup['id']), idTerbaru(isi)));
+                    }
                     return ListView.builder(
                         reverse: true,
                         padding: const EdgeInsets.all(12),
