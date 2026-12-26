@@ -241,8 +241,8 @@ Widget kacaCair(
             BoxShadow(
                 color: Color(0x1F000000),
                 blurRadius: 14,
-                offset: Offset(0, 4),
                 // Bayangan hanya di luar, tidak menggelapkan isi kaca.
+                // Tanpa offset: kalau digeser, sisa celahnya tampak putih.
                 blurStyle: BlurStyle.outer)
           ]),
       child: ClipRRect(
@@ -258,7 +258,7 @@ Widget kacaCair(
                     colors: [
                       Colors.white.withAlpha(bening ? 110 : 195),
                       Colors.white.withAlpha(bening ? 60 : 145),
-                      Colors.white.withAlpha(bening ? 90 : 175),
+                      Colors.white.withAlpha(bening ? 60 : 175),
                     ]),
                 borderRadius: BorderRadius.circular(r),
                 border: Border.all(color: Colors.white.withAlpha(150))),
