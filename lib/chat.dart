@@ -593,6 +593,8 @@ class _ChatPageState extends State<ChatPage> implements Segar {
           const SizedBox(height: 10),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
+            // Saat digeser, pilihan jalan sampai tepi layar, tidak terpotong.
+            clipBehavior: Clip.none,
             child: Row(children: [
               for (final (i, label) in const [
                 'Semua',
