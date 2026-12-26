@@ -497,6 +497,8 @@ class _RoomGrupState extends State<RoomGrup> {
                                 padding: const EdgeInsets.only(top: 6),
                                 child: GestureDetector(
                                     onLongPress: () => menuPesan(context, p,
+                                        pesan: gelembung(p, aku),
+                                        aku: aku,
                                         balas: () => balas(p)),
                                     child: gelembung(p, aku)),
                               ));
