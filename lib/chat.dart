@@ -158,10 +158,54 @@ class _ShellState extends State<Shell> {
       tab = i;
       dibuka.add(i);
     });
+    muatAktif();
     final s = kunci[i].currentState;
     if (s is Segar) (s as Segar).segarkan();
   }
   StreamSubscription<List<Map<String, dynamic>>>? penerima;
+  StreamSubscription<List<Map<String, dynamic>>>? penerimaGrup;
+  List<Map<String, dynamic>>? masuk;
+  List<Map<String, dynamic>> masukGrup = [];
+  String? nomorAktif;
+
+  Future<void> muatAktif() async {
+    try {
+      final c = await muatCatatan();
+      final n = await nomorSaya();
+      final pilihan = c.getString('nomor_aktif');
+      if (mounted) {
+        setState(
+            () => nomorAktif = n.contains(pilihan) ? pilihan : n.firstOrNull);
+      }
+    } catch (e) {
+      debugPrint('Gagal memuat nomor: $e');
+    }
+  }
+
+  /// Jumlah semua pesan belum dibaca, chat pribadi ditambah grup.
+  int jumlahBelum() {
+    final c = catatan;
+    final saya = nomorAktif;
+    if (c == null) return 0;
+    var n = 0;
+    if (saya != null && masuk != null) {
+      final isi = masuk!.where((p) => !tersembunyi(p)).toList();
+      for (final v in hitungBelum(isi, saya).values) {
+        n += v;
+      }
+    }
+    final uid = db.auth.currentUser?.id;
+    for (final p in masukGrup) {
+      final sampai = c.getInt(kunciGrup(p['grup_id']));
+      if (sampai != null &&
+          p['user_id'] != uid &&
+          idPesan(p) > sampai &&
+          !tersembunyi(p)) {
+        n++;
+      }
+    }
+    return n;
+  }
 
   // Selama aplikasi terbuka, pesan yang masuk ditandai sudah sampai.
   @override
@@ -173,6 +217,9 @@ class _ShellState extends State<Shell> {
         .order('id', ascending: false)
         .limit(500)
         .listen((isi) async {
+      if (mounted) setState(() => masuk = isi);
+      // Nomor bisa baru dibuat atau diganti, jadi dibaca ulang.
+      muatAktif();
       if (!isi.any((p) => p['diterima'] == null)) return;
       try {
         await db.rpc('tandai_diterima');
@@ -180,10 +227,20 @@ class _ShellState extends State<Shell> {
         debugPrint('Gagal menandai diterima: $e');
       }
     }, onError: (_) {});
+    penerimaGrup = db
+        .from('pesan_grup')
+        .stream(primaryKey: ['id'])
+        .order('id', ascending: false)
+        .limit(500)
+        .listen((isi) {
+      if (mounted) setState(() => masukGrup = isi);
+    }, onError: (_) {});
+    muatAktif();
   }
 
   @override
   void dispose() {
+    penerimaGrup?.cancel();
     penerima?.cancel();
     super.dispose();
   }
@@ -196,15 +253,19 @@ class _ShellState extends State<Shell> {
             for (var i = 0; i < 4; i++)
               dibuka.contains(i) ? halaman(i) : const SizedBox.shrink(),
           ]),
-          bottomNavigationBar: NavKaca(
-            tab: tab,
-            onTap: pindah,
-            items: [
-              (CupertinoIcons.house_fill, tr('Beranda')),
-              (CupertinoIcons.chat_bubble_2_fill, 'Chat'),
-              (Icons.donut_large, tr('Status')),
-              (CupertinoIcons.gear_solid, tr('Pengaturan')),
-            ],
+          bottomNavigationBar: ValueListenableBuilder(
+            valueListenable: sudahBaca,
+            builder: (_, __, ___) => NavKaca(
+              tab: tab,
+              onTap: pindah,
+              belum: jumlahBelum(),
+              items: [
+                (CupertinoIcons.house_fill, tr('Beranda')),
+                (CupertinoIcons.chat_bubble_2_fill, 'Chat'),
+                (Icons.donut_large, tr('Status')),
+                (CupertinoIcons.gear_solid, tr('Pengaturan')),
+              ],
+            ),
           ),
         ),
       );
