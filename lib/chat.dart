@@ -15,6 +15,7 @@ import 'balas.dart';
 import 'belum.dart';
 import 'wallpaper.dart';
 import 'grup.dart';
+import 'pratinjau.dart';
 import 'kaca.dart';
 import 'main.dart';
 import 'stiker.dart';
@@ -1759,6 +1760,13 @@ class _PengaturanState extends State<Pengaturan> implements Segar {
                       text:
                           'Coba VrilzzSert, bisa scan soal dijawab AI, main tebak kata/gambar, dan chat. '
                           'Download APK-nya: GANTI_LINK_DOWNLOAD_KAMU_DI_SINI')),
+                ),
+                CupertinoListTile(
+                  title: Text(tr('Join Discord')),
+                  leading:
+                      const Icon(Icons.discord, color: Color(0xFF5865F2)),
+                  trailing: const CupertinoListTileChevron(),
+                  onTap: () => bukaLink('https://discord.gg/xYsWGXTSe9'),
                 ),
               ]),
           CupertinoListSection.insetGrouped(
