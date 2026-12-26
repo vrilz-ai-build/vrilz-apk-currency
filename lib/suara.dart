@@ -18,6 +18,9 @@ import 'main.dart';
 /// Satu perekam untuk seluruh aplikasi.
 final _perekam = AudioRecorder();
 
+/// Durasi rekaman yang sedang berjalan, null kalau tidak merekam. Dibaca kolom pesan.
+final statusRekam = ValueNotifier<Duration?>(null);
+
 RecordConfig _pengaturan() => Platform.isWindows
     ? RecordConfig(encoder: AudioEncoder.wav, sampleRate: 44100, numChannels: 1)
     : RecordConfig(
@@ -102,32 +105,41 @@ class _TombolSuaraState extends State<TombolSuara> {
   final _jam = Stopwatch();
   Timer? _tik;
   bool _tahan = false; // jari masih menekan tombol
+  bool _menyiapkan = false; // perekam sedang dinyalakan
   bool merekam = false, sibuk = false;
-  int _detik = 0;
 
   Future<void> _mulai() async {
     _tahan = true;
-    if (merekam || sibuk) return;
+    if (merekam || sibuk || _menyiapkan) return;
+    // Tanda merekam muncul begitu tombol disentuh, tanpa menunggu perekam siap.
+    HapticFeedback.mediumImpact();
+    statusRekam.value = Duration.zero;
+    setState(() => _menyiapkan = true);
     var siap = false;
+    Object? galat;
     try {
       siap = await mulaiRekam();
     } catch (e) {
-      _tahan = false;
-      pesanError(context, e);
+      galat = e;
+    }
+    if (!mounted) {
+      statusRekam.value = null;
+      if (siap) unawaited(batalRekam());
       return;
     }
-    if (!mounted) return;
+    _menyiapkan = false;
     if (!siap) {
       _tahan = false;
-      pesanError(context, tr('Izin mikrofon ditolak'));
+      statusRekam.value = null;
+      setState(() {});
+      pesanError(context, galat ?? tr('Izin mikrofon ditolak'));
       return;
     }
-    HapticFeedback.mediumImpact();
     _jam
       ..reset()
       ..start();
     _tik = Timer.periodic(const Duration(milliseconds: 200), (_) {
-      if (mounted) setState(() => _detik = _jam.elapsed.inSeconds);
+      if (mounted) statusRekam.value = _jam.elapsed;
     });
     setState(() => merekam = true);
     // Jari sudah lepas sebelum perekam siap: langsung selesai.
@@ -143,6 +155,7 @@ class _TombolSuaraState extends State<TombolSuara> {
     _tik?.cancel();
     _jam.stop();
     final lama = _jam.elapsed;
+    statusRekam.value = null;
     if (mounted) {
       setState(() {
         merekam = false;
@@ -173,7 +186,10 @@ class _TombolSuaraState extends State<TombolSuara> {
   @override
   void dispose() {
     _tik?.cancel();
-    if (merekam) unawaited(batalRekam());
+    if (merekam) {
+      statusRekam.value = null;
+      unawaited(batalRekam());
+    }
     super.dispose();
   }
 
@@ -185,29 +201,22 @@ class _TombolSuaraState extends State<TombolSuara> {
           height: 48,
           child: Center(child: CupertinoActivityIndicator()));
     }
-    return GestureDetector(
-      onLongPressStart: (_) => _mulai(),
-      onLongPressEnd: (_) => _lepas(),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        width: merekam ? 96 : 48,
+    final aktif = merekam || _menyiapkan;
+    // Listener bereaksi saat jari menyentuh, tanpa jeda "tekan lama".
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (_) => _mulai(),
+      onPointerUp: (_) => _lepas(),
+      onPointerCancel: (_) => _lepas(),
+      child: Container(
+        width: 48,
         height: 48,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-            color: merekam ? red : Colors.transparent,
-            borderRadius: BorderRadius.circular(24)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(merekam ? CupertinoIcons.mic_fill : CupertinoIcons.mic,
-              color: merekam ? Colors.white : red),
-          if (merekam) ...[
-            const SizedBox(width: 4),
-            Text(formatDurasi(Duration(seconds: _detik)),
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600)),
-          ],
-        ]),
+            shape: BoxShape.circle,
+            color: aktif ? red : Colors.transparent),
+        child: Icon(aktif ? CupertinoIcons.mic_fill : CupertinoIcons.mic,
+            color: aktif ? Colors.white : red),
       ),
     );
   }
