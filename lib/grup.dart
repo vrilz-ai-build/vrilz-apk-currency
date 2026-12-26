@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'bahasa.dart';
+import 'balas.dart';
 import 'chat.dart';
 import 'kaca.dart';
 import 'main.dart';
@@ -213,6 +214,18 @@ class _RoomGrupState extends State<RoomGrup> {
       .limit(200);
   Map<String, String> nama = {};
   Map<String, String?> foto = {};
+  Balasan? balasan;
+  final fokus = FocusNode();
+
+  String namaPengirim(String uid) => uid == db.auth.currentUser!.id
+      ? tr('Kamu')
+      : nama[uid] ?? tr('Pengguna');
+
+  void balas(Map<String, dynamic> p) {
+    setState(() =>
+        balasan = (dari: p['user_id'] as String, isi: p['isi'] as String));
+    fokus.requestFocus();
+  }
   late String? fotoGrup = widget.grup['foto'] as String?;
 
   Future<void> gantiFotoGrup() async {
@@ -255,12 +268,14 @@ class _RoomGrupState extends State<RoomGrup> {
     final isi = teks.text.trim();
     if (isi.isEmpty) return;
     teks.clear();
+    final b = balasan;
+    setState(() => balasan = null);
     try {
-      await db
-          .from('pesan_grup')
-          .insert({'grup_id': widget.grup['id'], 'isi': isi});
+      await db.from('pesan_grup').insert(
+          {'grup_id': widget.grup['id'], 'isi': isi, ...kolomBalas(b)});
     } catch (e) {
       teks.text = isi;
+      if (mounted) setState(() => balasan = b);
       if (mounted) pesanError(context, e);
     }
   }
@@ -343,11 +358,17 @@ class _RoomGrupState extends State<RoomGrup> {
                         itemBuilder: (_, i) {
                           final p = isi[i];
                           final aku = p['user_id'] == db.auth.currentUser!.id;
-                          return Align(
+                          return geserBalas(
+                            key: ValueKey(p['id']),
+                            balas: () => balas(p),
+                            child: Align(
                             alignment: aku
                                 ? Alignment.centerRight
                                 : Alignment.centerLeft,
-                            child: Container(
+                            child: GestureDetector(
+                              onLongPress: () => menuPesan(context, p,
+                                  balas: () => balas(p)),
+                              child: Container(
                               constraints: const BoxConstraints(maxWidth: 280),
                               margin: const EdgeInsets.only(top: 6),
                               padding: const EdgeInsets.symmetric(
@@ -362,19 +383,24 @@ class _RoomGrupState extends State<RoomGrup> {
                                       style: const TextStyle(
                                           color: ink,
                                           fontWeight: FontWeight.w700)),
+                                kepalaPesan(p, aku, namaPengirim),
                                 isiPesan(p, aku),
                               ]),
                             ),
-                          );
+                          )));
                         });
                   }),
             ),
+            if (balasan != null)
+              barBalas(balasan!, namaPengirim(balasan!.dari),
+                  () => setState(() => balasan = null)),
             Padding(
               padding: const EdgeInsets.all(10),
               child: Row(children: [
                 Expanded(
                     child: CupertinoTextField(
                         controller: teks,
+                        focusNode: fokus,
                         placeholder: tr('Pesan'),
                         suffix: TombolFoto(kirim: kirimFoto),
                         padding: const EdgeInsets.all(14),
