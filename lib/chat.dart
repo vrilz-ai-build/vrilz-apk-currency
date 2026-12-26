@@ -1,8 +1,11 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'bahasa.dart';
 import 'kaca.dart';
@@ -561,35 +564,105 @@ class RoomAi extends StatefulWidget {
 
 class _RoomAiState extends State<RoomAi> {
   final teks = TextEditingController();
-  final pesan = <(bool, String)>[];
-  bool busy = false;
+  // terbaru di depan: aku, teks, foto (base64)
+  List<Map<String, dynamic>> pesan = [];
+  final kunci = 'chat_ai_${db.auth.currentUser!.id}';
+  Uint8List? foto;
+  bool busy = false, siap = false;
+
+  @override
+  void initState() {
+    super.initState();
+    muat();
+  }
+
+  Future<void> muat() async {
+    final s = (await SharedPreferences.getInstance()).getString(kunci);
+    if (!mounted) return;
+    setState(() {
+      if (s != null) pesan = List<Map<String, dynamic>>.from(jsonDecode(s));
+      siap = true;
+    });
+  }
+
+  Future<void> simpan() async {
+    if (pesan.length > 60) pesan.removeRange(60, pesan.length);
+    // hanya 10 foto terbaru yang disimpan supaya memori tidak bengkak
+    var n = 0;
+    for (final p in pesan) {
+      if (p['foto'] != null && ++n > 10) p.remove('foto');
+    }
+    await (await SharedPreferences.getInstance())
+        .setString(kunci, jsonEncode(pesan));
+  }
+
+  Future<void> ambilFoto() async {
+    final sumber = await showCupertinoModalPopup<ImageSource>(
+        context: context,
+        builder: (c) => CupertinoActionSheet(
+              actions: [
+                CupertinoActionSheetAction(
+                    onPressed: () => Navigator.pop(c, ImageSource.camera),
+                    child: Text(tr('Kamera'))),
+                CupertinoActionSheetAction(
+                    onPressed: () => Navigator.pop(c, ImageSource.gallery),
+                    child: Text(tr('Galeri'))),
+              ],
+              cancelButton: CupertinoActionSheetAction(
+                  onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
+            ));
+    if (sumber == null) return;
+    final f = await ImagePicker().pickImage(
+        source: sumber, maxWidth: 1024, maxHeight: 1024, imageQuality: 70);
+    if (f == null) return;
+    final bytes = await f.readAsBytes();
+    if (mounted) setState(() => foto = bytes);
+  }
 
   Future<void> kirim() async {
     final isi = teks.text.trim();
-    if (isi.isEmpty || busy) return;
+    if ((isi.isEmpty && foto == null) || busy || !siap) return;
+    final b64 = foto == null ? null : base64Encode(foto!);
     teks.clear();
     setState(() {
-      pesan.insert(0, (true, isi));
+      pesan.insert(0, {'aku': true, 'teks': isi, if (b64 != null) 'foto': b64});
+      foto = null;
       busy = true;
     });
+    await simpan();
     try {
-      final res = await db.functions.invoke('obrolan', body: {'action': 'chat', 'text': isi});
-      pesan.insert(0, (false, res.data['hasil'] as String? ?? '...'));
+      final res = await db.functions.invoke('obrolan', body: {
+        'action': 'chat',
+        'text': isi,
+        if (b64 != null) 'image': 'data:image/jpeg;base64,$b64',
+      });
+      pesan.insert(0, {'aku': false, 'teks': res.data['hasil'] ?? '...'});
     } catch (e) {
-      pesan.insert(0, (false, 'Gagal: $e'));
-    } finally {
-      if (mounted) setState(() => busy = false);
+      pesan.insert(0, {'aku': false, 'teks': 'Gagal: $e'});
     }
+    await simpan();
+    if (mounted) setState(() => busy = false);
+  }
+
+  Future<void> hapus() async {
+    setState(() => pesan.clear());
+    await simpan();
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: const Color(0xFFF7F1F2),
-        appBar: AppBar(title: Row(children: const [
-          Text('VrilzzHub Meta'),
-          SizedBox(width: 6),
-          Icon(Icons.verified, color: Colors.blue, size: 18),
-        ])),
+        appBar: AppBar(
+            title: Row(children: const [
+              Text('VrilzzHub Meta'),
+              SizedBox(width: 6),
+              Icon(Icons.verified, color: Colors.blue, size: 18),
+            ]),
+            actions: [
+              IconButton(
+                  onPressed: busy ? null : hapus,
+                  icon: const Icon(CupertinoIcons.trash)),
+            ]),
         body: SafeArea(
           child: Column(children: [
             Expanded(
@@ -605,24 +678,51 @@ class _RoomAiState extends State<RoomAi> {
                               padding: EdgeInsets.all(10),
                               child: CupertinoActivityIndicator()));
                     }
-                    final (aku, isi) = pesan[busy ? i - 1 : i];
+                    final p = pesan[busy ? i - 1 : i];
+                    final aku = p['aku'] as bool;
+                    final isi = p['teks'] as String;
                     return Align(
-                      alignment: aku ? Alignment.centerRight : Alignment.centerLeft,
+                      alignment:
+                          aku ? Alignment.centerRight : Alignment.centerLeft,
                       child: Container(
                         constraints: const BoxConstraints(maxWidth: 280),
                         margin: const EdgeInsets.only(top: 6),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
                         decoration: BoxDecoration(
                             color: aku ? red : Colors.white,
                             borderRadius: BorderRadius.circular(20)),
-                        child: Text(isi, style: TextStyle(color: aku ? Colors.white : ink)),
+                        child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (p['foto'] != null)
+                                ClipRRect(
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Image.memory(base64Decode(p['foto']),
+                                        gaplessPlayback: true)),
+                              if (isi.isNotEmpty)
+                                Text(isi,
+                                    style: TextStyle(
+                                        color: aku ? Colors.white : ink)),
+                            ]),
                       ),
                     );
                   }),
             ),
+            if (foto != null)
+              ListTile(
+                leading: Image.memory(foto!, width: 48, fit: BoxFit.cover),
+                trailing: IconButton(
+                    onPressed: () => setState(() => foto = null),
+                    icon: const Icon(Icons.close)),
+              ),
             Padding(
               padding: const EdgeInsets.all(10),
               child: Row(children: [
+                IconButton(
+                    onPressed: busy ? null : ambilFoto,
+                    icon: const Icon(CupertinoIcons.photo, color: red)),
                 Expanded(
                     child: CupertinoTextField(
                         controller: teks,
