@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -58,6 +59,10 @@ Future<String?> unggah(String bucket, XFile file) async {
 }
 
 Future<XFile?> pilihFoto(BuildContext context) async {
+  if (Platform.isWindows) {
+    return ImagePicker().pickImage(
+        source: ImageSource.gallery, imageQuality: 80, maxWidth: 1440);
+  }
   // Popup hanya mengembalikan pilihan sumber; foto diambil setelah popup tertutup.
   final sumber = await showCupertinoModalPopup<ImageSource>(
       context: context,
@@ -813,7 +818,7 @@ class _RoomAiState extends State<RoomAi> {
             ));
     if (sumber == null) return;
     final f = await ImagePicker().pickImage(
-        source: sumber, maxWidth: 1024, maxHeight: 1024, imageQuality: 70);
+        source: Platform.isWindows ? ImageSource.gallery : sumber, maxWidth: 1024, maxHeight: 1024, imageQuality: 70);
     if (f == null) return;
     final bytes = await f.readAsBytes();
     if (mounted) setState(() => foto = bytes);
