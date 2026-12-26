@@ -131,27 +131,39 @@ class NavKaca extends StatelessWidget {
 
 const _merah = Color(0xFFC8102E);
 
-/// Kaca tiruan: tanpa BackdropFilter. Blur asli dihitung ulang tiap frame
-/// dan bikin chat patah-patah, jadi cukup gradasi putih dengan kilau di tepi.
+/// Kaca cair buram. Pakai .grouped supaya semua kaca di satu BackdropGroup
+/// berbagi satu kali pengambilan latar, jauh lebih ringan daripada satu-satu.
 Widget kacaCair({required Widget child, double r = 30}) => DecoratedBox(
       decoration: BoxDecoration(
-          gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Colors.white.withAlpha(245),
-                Colors.white.withAlpha(215),
-                Colors.white.withAlpha(235),
-              ]),
           borderRadius: BorderRadius.circular(r),
-          border: Border.all(color: Colors.white),
           boxShadow: const [
             BoxShadow(
-                color: Color(0x1F000000), blurRadius: 12, offset: Offset(0, 4))
+                color: Color(0x1F000000),
+                blurRadius: 14,
+                offset: Offset(0, 4),
+                // Bayangan hanya di luar, tidak menggelapkan isi kaca.
+                blurStyle: BlurStyle.outer)
           ]),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(r),
-        child: Material(type: MaterialType.transparency, child: child),
+        child: BackdropFilter.grouped(
+          filter: ImageFilter.blur(
+              sigmaX: 24, sigmaY: 24, tileMode: TileMode.mirror),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+                gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Colors.white.withAlpha(195),
+                      Colors.white.withAlpha(145),
+                      Colors.white.withAlpha(175),
+                    ]),
+                borderRadius: BorderRadius.circular(r),
+                border: Border.all(color: Colors.white.withAlpha(150))),
+            child: Material(type: MaterialType.transparency, child: child),
+          ),
+        ),
       ),
     );
 
@@ -178,12 +190,12 @@ PreferredSizeWidget headerKaca(BuildContext context,
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
+                    // Banyak titik supaya pudarnya halus, tanpa garis.
                     colors: [
-                      Colors.white.withAlpha(235),
-                      Colors.white.withAlpha(180),
-                      Colors.white.withAlpha(0),
+                      for (final a in const [150, 130, 95, 55, 22, 0])
+                        Colors.white.withAlpha(a)
                     ],
-                    stops: const [0, 0.6, 1],
+                    stops: const [0, 0.25, 0.48, 0.68, 0.85, 1],
                   ),
                 ),
               ),
