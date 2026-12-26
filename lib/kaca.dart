@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'bahasa.dart';
+import 'belum.dart';
 import 'suara.dart';
 
 BoxDecoration hiasanKaca([double r = 24]) => BoxDecoration(
@@ -61,31 +62,34 @@ class Latar extends StatelessWidget {
       );
 }
 
-/// Bar bawah kaca. Pilihannya bisa ditahan lalu digeser kanan kiri.
+/// Bar bawah kaca. Ditahan atau digeser, pilihannya jadi lensa bening.
 class NavKaca extends StatefulWidget {
   const NavKaca(
       {super.key,
       required this.tab,
       required this.items,
-      required this.onTap});
+      required this.onTap,
+      this.belum = 0});
   final int tab;
   final List<(IconData, String)> items;
   final ValueChanged<int> onTap;
+  final int belum; // pesan belum dibaca, tampil di tab Chat
 
   @override
   State<NavKaca> createState() => _NavKacaState();
 }
 
 class _NavKacaState extends State<NavKaca> {
-  double? geser; // posisi kapsul selama digeser, null kalau dilepas
+  double? geser; // posisi lensa selama ditahan, null kalau dilepas
+
+  bool get _rtl => Directionality.of(context) == TextDirection.rtl;
 
   void _ikuti(double x, double lebar) {
     final akhir = widget.items.length - 1;
-    var p = (x / (lebar / widget.items.length) - 0.5)
+    var p = ((x - 6) / ((lebar - 12) / widget.items.length) - 0.5)
         .clamp(0.0, akhir.toDouble())
         .toDouble();
-    // Bahasa kanan ke kiri: urutan tab terbalik.
-    if (Directionality.of(context) == TextDirection.rtl) p = akhir - p;
+    if (_rtl) p = akhir - p;
     if (p.round() != (geser?.round() ?? widget.tab)) {
       HapticFeedback.selectionClick();
     }
@@ -99,85 +103,125 @@ class _NavKacaState extends State<NavKaca> {
     widget.onTap(p.round());
   }
 
+  Widget _tombol(int i, (IconData, String) e, int aktif) {
+    final warna =
+        i == aktif ? const Color(0xFFC8102E) : const Color(0xFF1C1B1F);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => widget.onTap(i),
+      // Isi di bawah lensa ikut membesar.
+      child: AnimatedScale(
+        scale: geser != null && i == aktif ? 1.18 : 1,
+        duration: const Duration(milliseconds: 150),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Stack(clipBehavior: Clip.none, children: [
+            Icon(e.$1, color: warna),
+            if (i == 1 && widget.belum > 0)
+              Positioned(
+                  left: 14, top: -5, child: angkaBelum(widget.belum)),
+          ]),
+          Text(e.$2,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: i == aktif ? FontWeight.w700 : FontWeight.w400,
+                  color: warna)),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = widget.items;
-    final aktif = geser?.round() ?? widget.tab;
+    final akhir = items.length - 1;
+    final posisi = geser;
+    final aktif = posisi?.round() ?? widget.tab;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(36),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-            child: Container(
-              height: 70,
-              padding: const EdgeInsets.all(6),
-              decoration: hiasanKaca(36),
-              child: LayoutBuilder(
-                builder: (_, ukuran) => GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onHorizontalDragStart: (d) =>
-                      _ikuti(d.localPosition.dx, ukuran.maxWidth),
-                  onHorizontalDragUpdate: (d) =>
-                      _ikuti(d.localPosition.dx, ukuran.maxWidth),
-                  onHorizontalDragEnd: (_) => _lepas(),
-                  onHorizontalDragCancel: _lepas,
-                  child: Stack(fit: StackFit.expand, children: [
-                    AnimatedAlign(
-                      // Saat digeser ikut jari tanpa jeda.
-                      duration:
-                          Duration(milliseconds: geser == null ? 350 : 0),
-                      curve: Curves.easeOutBack,
-                      alignment: AlignmentDirectional(
-                          -1 +
-                              2 *
-                                  (geser ?? widget.tab.toDouble()) /
-                                  (items.length - 1),
-                          0),
-                      child: FractionallySizedBox(
-                        widthFactor: 1 / items.length,
-                        heightFactor: 1,
-                        child: AnimatedScale(
-                          scale: geser == null ? 1 : 1.12,
-                          duration: const Duration(milliseconds: 150),
-                          child: Container(decoration: hiasanKaca(30)),
+        child: SizedBox(
+          height: 70,
+          child: LayoutBuilder(builder: (_, ukuran) {
+            final lebar = (ukuran.maxWidth - 12) / items.length;
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onHorizontalDragStart: (d) =>
+                  _ikuti(d.localPosition.dx, ukuran.maxWidth),
+              onHorizontalDragUpdate: (d) =>
+                  _ikuti(d.localPosition.dx, ukuran.maxWidth),
+              onHorizontalDragEnd: (_) => _lepas(),
+              onHorizontalDragCancel: _lepas,
+              onLongPressStart: (d) =>
+                  _ikuti(d.localPosition.dx, ukuran.maxWidth),
+              onLongPressMoveUpdate: (d) =>
+                  _ikuti(d.localPosition.dx, ukuran.maxWidth),
+              onLongPressEnd: (_) => _lepas(),
+              child: Stack(clipBehavior: Clip.none, children: [
+                Positioned.fill(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(36),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: hiasanKaca(36),
+                        child: Stack(fit: StackFit.expand, children: [
+                          if (posisi == null)
+                            AnimatedAlign(
+                              duration: const Duration(milliseconds: 350),
+                              curve: Curves.easeOutBack,
+                              alignment: AlignmentDirectional(
+                                  -1 + 2 * widget.tab / akhir, 0),
+                              child: FractionallySizedBox(
+                                widthFactor: 1 / items.length,
+                                heightFactor: 1,
+                                child: Container(decoration: hiasanKaca(30)),
+                              ),
+                            ),
+                          Row(children: [
+                            for (final (i, e) in items.indexed)
+                              Expanded(child: _tombol(i, e, aktif)),
+                          ]),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+                // Lensa: bening, lebih besar dari bar, tanpa warna abu-abu.
+                if (posisi != null)
+                  Positioned(
+                    left: 6 + (_rtl ? akhir - posisi : posisi) * lebar - 7,
+                    width: lebar + 14,
+                    top: -7,
+                    bottom: -7,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(42),
+                          gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Colors.white.withAlpha(90),
+                                Colors.white.withAlpha(0),
+                                Colors.white.withAlpha(60),
+                              ]),
+                          border: Border.all(color: Colors.white, width: 1.5),
+                          boxShadow: const [
+                            BoxShadow(
+                                color: Color(0x30C8102E),
+                                blurRadius: 14,
+                                blurStyle: BlurStyle.outer)
+                          ],
                         ),
                       ),
                     ),
-                    Row(children: [
-                      for (final (i, e) in items.indexed)
-                        Expanded(
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => widget.onTap(i),
-                            child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(e.$1,
-                                      color: i == aktif
-                                          ? const Color(0xFFC8102E)
-                                          : const Color(0xFF1C1B1F)),
-                                  Text(e.$2,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: i == aktif
-                                              ? FontWeight.w700
-                                              : FontWeight.w400,
-                                          color: i == aktif
-                                              ? const Color(0xFFC8102E)
-                                              : const Color(0xFF1C1B1F))),
-                                ]),
-                          ),
-                        ),
-                    ]),
-                  ]),
-                ),
-              ),
-            ),
-          ),
+                  ),
+              ]),
+            );
+          }),
         ),
       ),
     );
