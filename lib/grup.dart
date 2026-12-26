@@ -261,6 +261,7 @@ class _RoomGrupState extends State<RoomGrup> {
       .limit(200);
   Map<String, String> nama = {};
   Map<String, String?> foto = {};
+  Map<String, String> nomor = {};
   Balasan? balasan;
   final fokus = FocusNode();
   List<Map<String, dynamic>> semuaPesan = [];
@@ -298,6 +299,7 @@ class _RoomGrupState extends State<RoomGrup> {
   @override
   void initState() {
     super.initState();
+    muatNomor();
     db.from('profil').select('user_id,nama,foto').then((r) {
       if (mounted) {
         setState(() {
@@ -310,6 +312,76 @@ class _RoomGrupState extends State<RoomGrup> {
         });
       }
     });
+  }
+
+  Future<void> muatNomor() async {
+    try {
+      final r = await db.rpc('nomor_anggota',
+          params: {'g': '${widget.grup['id']}'}) as List;
+      if (!mounted) return;
+      setState(() => nomor = {
+            for (final n in r) n['user_id'] as String: n['number'] as String
+          });
+    } catch (e) {
+      debugPrint('Gagal memuat nomor anggota: $e');
+    }
+  }
+
+  /// Gelembung grup: foto di luar, nama dan nomor di atas, lebar ikut isi.
+  Widget gelembung(Map<String, dynamic> p, bool aku) {
+    final uid = p['user_id'] as String;
+    final waktu =
+        DateTime.tryParse('${p['dibuat'] ?? p['created_at']}')?.toLocal();
+    final kotak = Container(
+      constraints: const BoxConstraints(maxWidth: 270),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+          color: aku ? red : Colors.white,
+          borderRadius: BorderRadius.circular(16)),
+      child: IntrinsicWidth(
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!aku)
+                Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                          child: Text(nama[uid] ?? tr('Pengguna'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: red,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700))),
+                      if (nomor[uid] != null)
+                        Padding(
+                            padding: const EdgeInsets.only(left: 12),
+                            child: Text(nomor[uid]!,
+                                style: const TextStyle(
+                                    color: Colors.black45, fontSize: 11))),
+                    ]),
+              kepalaPesan(p, aku, namaPengirim),
+              isiPesan(p, aku),
+              if (waktu != null)
+                Text(
+                    '${waktu.hour.toString().padLeft(2, '0')}.${waktu.minute.toString().padLeft(2, '0')}',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                        color: aku ? Colors.white70 : Colors.black45,
+                        fontSize: 10)),
+            ]),
+      ),
+    );
+    return Row(
+        mainAxisAlignment:
+            aku ? MainAxisAlignment.end : MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!aku) ...[fotoBulat(foto[uid], 16), const SizedBox(width: 6)],
+          Flexible(child: kotak),
+        ]);
   }
 
   Future<void> kirim() async {
@@ -419,35 +491,15 @@ class _RoomGrupState extends State<RoomGrup> {
                           final p = isi[i];
                           final aku = p['user_id'] == db.auth.currentUser!.id;
                           return geserBalas(
-                            key: ValueKey(p['id']),
-                            balas: () => balas(p),
-                            child: Align(
-                            alignment: aku
-                                ? Alignment.centerRight
-                                : Alignment.centerLeft,
-                            child: GestureDetector(
-                              onLongPress: () => menuPesan(context, p,
-                                  balas: () => balas(p)),
-                              child: Container(
-                              constraints: const BoxConstraints(maxWidth: 280),
-                              margin: const EdgeInsets.only(top: 6),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 10),
-                              decoration: BoxDecoration(
-                                  color: aku ? red : Colors.white,
-                                  borderRadius: BorderRadius.circular(20)),
-                              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                                if (!aku) fotoBulat(foto[p['user_id']], 12),
-                                if (!aku)
-                                  Text(nama[p['user_id']] ?? tr('Pengguna'),
-                                      style: const TextStyle(
-                                          color: ink,
-                                          fontWeight: FontWeight.w700)),
-                                kepalaPesan(p, aku, namaPengirim),
-                                isiPesan(p, aku),
-                              ]),
-                            ),
-                          )));
+                              key: ValueKey(p['id']),
+                              balas: () => balas(p),
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: GestureDetector(
+                                    onLongPress: () => menuPesan(context, p,
+                                        balas: () => balas(p)),
+                                    child: gelembung(p, aku)),
+                              ));
                         });
                   }),
             ),
