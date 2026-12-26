@@ -272,6 +272,24 @@ Widget kacaCair(
     );
 }
 
+/// Notifikasi di bawah layar dengan tampilan kaca.
+SnackBar notifKaca(String teks) => SnackBar(
+    backgroundColor: Colors.transparent,
+    elevation: 0,
+    behavior: SnackBarBehavior.floating,
+    padding: EdgeInsets.zero,
+    clipBehavior: Clip.none,
+    content: kacaCair(
+        r: 22,
+        child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            child: Text(teks,
+                style: const TextStyle(
+                    color: Color(0xFF1C1B1F),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500)))));
+
 /// Shader buram bertahap untuk bagian atas chat. Di HP yang tidak mendukung
 /// shader, bagian atas cukup memudar dengan gradasi.
 class _BuramAtas extends StatefulWidget {
