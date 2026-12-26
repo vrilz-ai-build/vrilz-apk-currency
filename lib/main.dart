@@ -242,6 +242,8 @@ class _HomeState extends State<Home> implements Segar {
             halaman('HD-in', const HdPage())),
         ('Cak Lontong', 'Jawabannya di luar nalar', Icons.lightbulb_rounded,
             const Game(title: 'Cak Lontong', soal: cakLontong)),
+        ('Ubot', 'Bot WhatsApp & Telegram', Icons.smart_toy_rounded,
+            const UbotPage()),
       ];
 
   Widget menuSamping(BuildContext context) => Drawer(
@@ -367,9 +369,77 @@ class _HomeState extends State<Home> implements Segar {
                   const SizedBox(width: 14),
                   Expanded(child: petak(fitur[3])),
                 ]),
+                const SizedBox(height: 14),
+                petak(fitur[5]),
               ]),
         ),
       );
+}
+
+/// Menu Ubot: WhatsApp di kiri, Telegram di kanan. Belum aktif (belum ada VPS).
+class UbotPage extends StatelessWidget {
+  const UbotPage({super.key});
+
+  Widget pilihan(BuildContext context, String judul, IconData ikon,
+          Color warna) =>
+      Container(
+        height: 200,
+        decoration: card(),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(24),
+            onTap: () => ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(SnackBar(content: Text('$judul segera hadir'))),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(ikon, size: 48, color: warna),
+                    const SizedBox(height: 12),
+                    Text(judul,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: ink)),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                          color: const Color(0xFFF9DDE1),
+                          borderRadius: BorderRadius.circular(12)),
+                      child: const Text('Coming Soon',
+                          style: TextStyle(
+                              color: redDark,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700)),
+                    ),
+                  ]),
+            ),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => halaman(
+      'Ubot',
+      ListView(padding: const EdgeInsets.all(20), children: [
+        banner('Ubot', 'Pilih bot yang mau dipakai.', Icons.smart_toy_rounded),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(
+              child: pilihan(context, 'Bot WhatsApp', Icons.chat_rounded,
+                  const Color(0xFF25D366))),
+          const SizedBox(width: 14),
+          Expanded(
+              child: pilihan(context, 'Bot Telegram', Icons.send_rounded,
+                  const Color(0xFF229ED9))),
+        ]),
+      ]));
 }
 
 class ScanPage extends StatefulWidget {
