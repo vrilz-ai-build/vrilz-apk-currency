@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:quick_actions/quick_actions.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'bahasa.dart';
 import 'chat.dart';
@@ -239,6 +240,8 @@ class _HomeState extends State<Home> implements Segar {
             Game(title: tr('Tebak Gambar'), soal: tebakGambar)),
         ('HD-in', tr('Foto dan video'), Icons.hd_rounded,
             halaman('HD-in', const HdPage())),
+        ('Cak Lontong', 'Jawabannya di luar nalar', Icons.lightbulb_rounded,
+            const Game(title: 'Cak Lontong', soal: cakLontong)),
       ];
 
   Widget menuSamping(BuildContext context) => Drawer(
@@ -267,91 +270,105 @@ class _HomeState extends State<Home> implements Segar {
         ]),
       );
 
+  /// Kartu menu: ikon di atas, judul dan keterangan di bawah.
+  Widget petak((String, String, IconData, Widget) f,
+          {bool utama = false, double tinggi = 144}) =>
+      Container(
+        height: tinggi,
+        decoration: utama
+            ? BoxDecoration(
+                gradient: redGradient,
+                borderRadius: BorderRadius.circular(28),
+                boxShadow: const [
+                    BoxShadow(
+                        color: Color(0x40C8102E),
+                        blurRadius: 24,
+                        offset: Offset(0, 12))
+                  ])
+            : hiasanKaca(28),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(28),
+            onTap: () => buka(context, f.$4),
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(f.$3,
+                        size: utama ? 44 : 30,
+                        color: utama ? Colors.white : red),
+                    const Spacer(),
+                    Text(f.$1,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: utama ? 26 : 17,
+                            fontWeight: FontWeight.w800,
+                            color: utama ? Colors.white : ink)),
+                    Text(f.$2,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 13,
+                            color: utama ? Colors.white : Colors.black54)),
+                  ]),
+            ),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xFFFAF5F6),
+        backgroundColor: Colors.transparent,
         drawer: menuSamping(context),
-        body: ListView(padding: EdgeInsets.zero, children: [
-          Container(
-            padding: EdgeInsets.fromLTRB(
-                8, MediaQuery.paddingOf(context).top + 8, 20, 32),
-            decoration: const BoxDecoration(
-              gradient: redGradient,
-              borderRadius:
-                  BorderRadius.vertical(bottom: Radius.circular(36)),
-            ),
-            child: Column(children: [
-              Row(children: [
-                Builder(
-                  builder: (c) => IconButton(
-                    onPressed: () => Scaffold.of(c).openDrawer(),
-                    icon: const Icon(Icons.more_vert_rounded,
-                        color: Colors.white),
-                  ),
-                ),
-                const Text('VrilzzSert',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800)),
-              ]),
-              const SizedBox(height: 20),
-              Padding(
-                padding: const EdgeInsets.only(left: 12),
-                child: Row(children: [
-                  avatar(32),
-                  const SizedBox(width: 16),
+        body: SafeArea(
+          bottom: false,
+          child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
+              children: [
+                Row(children: [
                   Expanded(
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          const Text('VrilzzSert',
+                              style: TextStyle(
+                                  color: red, fontWeight: FontWeight.w700)),
                           Text('Halo, $nama',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w700)),
-                          Text(email,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Colors.white70)),
+                                  fontSize: 32,
+                                  letterSpacing: -0.8,
+                                  fontWeight: FontWeight.w800,
+                                  color: ink)),
                         ]),
                   ),
+                  const SizedBox(width: 12),
+                  Builder(
+                    builder: (c) => GestureDetector(
+                        onTap: () => Scaffold.of(c).openDrawer(),
+                        child: avatar(26)),
+                  ),
                 ]),
-              ),
-            ]),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(20, 24, 20, 12),
-            child: Text(tr('Mau ngapain hari ini?'),
-                style: TextStyle(
-                    fontSize: 18, fontWeight: FontWeight.w800, color: ink)),
-          ),
-          for (final f in fitur)
-            Container(
-              margin: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-              decoration: card(),
-              child: ListTile(
-                contentPadding: const EdgeInsets.all(16),
-                leading: Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                      gradient: redGradient,
-                      borderRadius: BorderRadius.circular(16)),
-                  child: Icon(f.$3, color: Colors.white),
-                ),
-                title: Text(f.$1,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w800, color: ink)),
-                subtitle: Text(f.$2),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => buka(context, f.$4),
-              ),
-            ),
-          const SizedBox(height: 110),
-        ]),
+                const SizedBox(height: 24),
+                petak(fitur[0], utama: true, tinggi: 190),
+                const SizedBox(height: 14),
+                Row(children: [
+                  Expanded(child: petak(fitur[1])),
+                  const SizedBox(width: 14),
+                  Expanded(child: petak(fitur[2])),
+                ]),
+                const SizedBox(height: 14),
+                Row(children: [
+                  Expanded(child: petak(fitur[4])),
+                  const SizedBox(width: 14),
+                  Expanded(child: petak(fitur[3])),
+                ]),
+              ]),
+        ),
       );
 }
 
@@ -448,6 +465,18 @@ const tebakKata = <Soal>[
   ('Diinjak-injak malah bikin kamu maju', 'pedal'),
 ];
 
+// Jawabannya sengaja ngeselin, ala teka-teki Cak Lontong.
+const cakLontong = <Soal>[
+  ('Makin malam makin berat, padahal tidak ditimbang', 'mata'),
+  ('Benda yang kalau dibuka pasti tidak tertutup', 'pintu'),
+  ('Orang masuk kamar mandi biasanya karena ada di ...', 'luar'),
+  ('Sebelum makan, nasi harus di...', 'ambil'),
+  ('Kenapa ayam menyeberang jalan? Karena tidak bisa ...', 'terbang'),
+  ('Supaya tidak ketinggalan kereta, kita harus naik ...', 'kereta'),
+  ('Lampu merah artinya berhenti, lampu mati artinya ...', 'gelap'),
+  ('Ikan hidup di air, kalau di piring artinya sudah ...', 'matang'),
+];
+
 const tebakGambar = <Soal>[
   ('🏠 🤒', 'rumah sakit'),
   ('📚 🐛', 'kutu buku'),
@@ -466,7 +495,61 @@ class Game extends StatefulWidget {
 }
 
 class _GameState extends State<Game> {
-  late List<Soal> soal = [...widget.soal]..shuffle();
+  List<Soal> soal = [];
+  bool memuat = true;
+
+  @override
+  void initState() {
+    super.initState();
+    muatSoal();
+  }
+
+  /// Minta soal baru ke AI. Soal yang sudah pernah keluar dicatat dan dibuang.
+  Future<void> muatSoal() async {
+    setState(() {
+      memuat = true;
+      soal = [];
+      i = 0;
+      info = '';
+      input.clear();
+    });
+    final p = await SharedPreferences.getInstance();
+    final kunci = 'soal_${widget.title}';
+    final pernah = p.getStringList(kunci) ?? [];
+    // Soal dibandingkan utuh (bukan pakai bersih), supaya soal emoji tidak dianggap sama.
+    String samakan(String s) => s.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+    final sudah = {...pernah, for (final s in widget.soal) s.$1}.map(samakan).toSet();
+    var baru = <Soal>[];
+    try {
+      final contoh = widget.soal.take(3).map((s) => [s.$1, s.$2]).toList();
+      final res = await Supabase.instance.client.functions.invoke('obrolan',
+          body: {
+            'action': 'chat',
+            'text': 'Buat 10 soal BARU untuk game "${widget.title}" berbahasa '
+                'Indonesia, gayanya seperti contoh: ${jsonEncode(contoh)}. '
+                'Jawaban hanya huruf a-z dan spasi. Jangan ulangi soal ini: '
+                '${jsonEncode(pernah.reversed.take(40).toList())}. '
+                'Balas HANYA JSON array [["soal","jawaban"]].'
+          }).timeout(const Duration(seconds: 30));
+      final teks = res.data['hasil'] as String;
+      final data = jsonDecode(teks.substring(
+          teks.indexOf('['), teks.lastIndexOf(']') + 1)) as List;
+      for (final d in data) {
+        final Soal s = ('${d[0]}', '${d[1]}'.trim());
+        if (RegExp(r'^[a-zA-Z ]+$').hasMatch(s.$2) && sudah.add(samakan(s.$1))) {
+          baru.add(s);
+        }
+      }
+    } catch (e) {
+      debugPrint('Soal AI gagal: $e');
+    }
+    if (!mounted) return;
+    setState(() {
+      soal = baru..shuffle();
+      memuat = false;
+    });
+    await p.setStringList(kunci, [...pernah, for (final s in soal) s.$1]);
+  }
   final input = TextEditingController();
   int i = 0, skor = 0;
   String info = '';
@@ -500,19 +583,24 @@ class _GameState extends State<Game> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: ListView(padding: const EdgeInsets.all(20), children: [
+        if (memuat)
+          const Padding(
+              padding: EdgeInsets.all(40),
+              child: Center(child: CircularProgressIndicator()))
+        else ...[
         banner(
             'Skor $skor',
-            selesai ? 'Selesai!' : 'Soal ${i + 1} dari ${soal.length}',
+            soal.isEmpty
+                ? 'AI belum balas, cek internet lalu coba lagi'
+                : selesai
+                    ? 'Selesai!'
+                    : 'Soal ${i + 1} dari ${soal.length}',
             Icons.emoji_events_rounded),
         const SizedBox(height: 16),
         if (selesai)
           FilledButton(
-              onPressed: () => setState(() {
-                    soal.shuffle();
-                    i = 0;
-                    skor = 0;
-                  }),
-              child: const Text('Main lagi'))
+              onPressed: muatSoal,
+              child: Text(soal.isEmpty ? 'Coba lagi' : 'Soal baru'))
         else ...[
           Container(
             padding: const EdgeInsets.all(28),
@@ -541,6 +629,7 @@ class _GameState extends State<Game> {
                   () => info = 'Huruf depan: ${soal[i].$2[0].toUpperCase()}'),
               child: const Text('Minta bantuan')),
           TextButton(onPressed: next, child: const Text('Lewati')),
+        ],
         ],
       ]),
     );
