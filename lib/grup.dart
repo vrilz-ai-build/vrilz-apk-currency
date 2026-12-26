@@ -524,7 +524,10 @@ class _RoomGrupState extends State<RoomGrup> {
                   builder: (context, snap) {
                     // Saat koneksi putus sebentar, chat lama tetap tampil.
                     if (snap.hasData) semuaPesan = snap.data!;
-                    final isi = semuaPesan;
+                    final isi = [
+                      for (final p in semuaPesan)
+                        if (!tersembunyi(p)) p
+                    ];
                     if (snap.hasData) {
                       WidgetsBinding.instance.addPostFrameCallback((_) =>
                           tandaiSampai(
@@ -551,9 +554,10 @@ class _RoomGrupState extends State<RoomGrup> {
                                 child: GestureDetector(
                                     onLongPress: () => menuPesan(context, p,
                                         pesan: gelembung(p, aku),
+                                        segarkan: () => setState(() {}),
                                         aku: aku,
                                         balas: () => balas(p)),
-                                    child: gelembung(p, aku)),
+                                    child: denganReaksi(p, aku, gelembung(p, aku))),
                               ));
                         });
                   }),
