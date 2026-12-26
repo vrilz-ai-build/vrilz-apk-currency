@@ -10,6 +10,7 @@ import 'chat.dart';
 import 'kaca.dart';
 import 'main.dart';
 import 'suara.dart';
+import 'waktu.dart';
 
 const awalanLink = 'https://vrilzzhub.grub.vrilzzsert.';
 final ubahGrup = ValueNotifier(0);
@@ -415,8 +416,7 @@ class _RoomGrupState extends State<RoomGrup> {
   /// Gelembung grup: foto di luar, nama dan nomor di atas, lebar ikut isi.
   Widget gelembung(Map<String, dynamic> p, bool aku) {
     final uid = p['user_id'] as String;
-    final waktu =
-        DateTime.tryParse('${p['dibuat'] ?? p['created_at']}')?.toLocal();
+    final waktu = waktuPesan(p);
     final kotak = Container(
       constraints: const BoxConstraints(maxWidth: 270),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -452,7 +452,7 @@ class _RoomGrupState extends State<RoomGrup> {
                   bawah: p['audio'] != null ? jamPesan(p, aku) : null),
               if (waktu != null && p['audio'] == null)
                 Text(
-                    '${waktu.hour.toString().padLeft(2, '0')}.${waktu.minute.toString().padLeft(2, '0')}',
+                    formatJam(waktu),
                     textAlign: TextAlign.right,
                     style: TextStyle(
                         color: aku ? Colors.white70 : Colors.black45,
@@ -541,7 +541,7 @@ class _RoomGrupState extends State<RoomGrup> {
                         itemBuilder: (_, i) {
                           final p = isi[i];
                           final aku = p['user_id'] == db.auth.currentUser!.id;
-                          return geserBalas(
+                          final baris = geserBalas(
                               key: ValueKey(p['id']),
                               balas: () => balas(p),
                               child: Padding(
@@ -554,6 +554,9 @@ class _RoomGrupState extends State<RoomGrup> {
                                         balas: () => balas(p)),
                                     child: denganReaksi(p, aku, gelembung(p, aku))),
                               ));
+                          return KeyedSubtree(
+                              key: ValueKey(p['id']),
+                              child: denganTanggal(isi, i, baris));
                         });
                   }),
             ),
