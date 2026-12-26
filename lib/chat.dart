@@ -182,16 +182,19 @@ class _ShellState extends State<Shell> {
   StreamSubscription<List<Map<String, dynamic>>>? penerimaGrup;
   List<Map<String, dynamic>>? masuk;
   List<Map<String, dynamic>> masukGrup = [];
-  String? nomorAktif;
+  String? nomorAktif, nomorUtama;
 
   Future<void> muatAktif() async {
     try {
       final c = await muatCatatan();
       final n = await nomorSaya();
       final pilihan = c.getString('nomor_aktif');
+      await muatNomorGrup();
       if (mounted) {
-        setState(
-            () => nomorAktif = n.contains(pilihan) ? pilihan : n.firstOrNull);
+        setState(() {
+          nomorUtama = n.firstOrNull;
+          nomorAktif = n.contains(pilihan) ? pilihan : n.firstOrNull;
+        });
       }
     } catch (e) {
       debugPrint('Gagal memuat nomor: $e');
@@ -214,6 +217,7 @@ class _ShellState extends State<Shell> {
     for (final p in masukGrup) {
       final sampai = c.getInt(kunciGrup(p['grup_id']));
       if (sampai != null &&
+          grupDiNomor(p['grup_id'], saya, nomorUtama) &&
           p['user_id'] != uid &&
           idPesan(p) > sampai &&
           !tersembunyi(p)) {
@@ -317,15 +321,6 @@ class _ChatPageState extends State<ChatPage> implements Segar {
   @override
   void initState() {
     super.initState();
-    muatCatatan().then((c) {
-      if (mounted) {
-        setState(() {
-          favorit = {...?c.getStringList('favorit')};
-          sematan = {...?c.getStringList('sematan')};
-          arsip = {...?c.getStringList('arsip')};
-        });
-      }
-    });
     muat();
   }
 
@@ -335,10 +330,22 @@ class _ChatPageState extends State<ChatPage> implements Segar {
       final k = await db.from('kontak').select();
       await muatDeveloper();
       final pilihan = (await SharedPreferences.getInstance()).getString('nomor_aktif');
+      final c = await muatCatatan();
       if (!mounted) return;
       setState(() {
         nomor = n;
-        aktif = n.contains(pilihan) ? pilihan : n.firstOrNull;
+        final baru = n.contains(pilihan) ? pilihan : n.firstOrNull;
+        if (baru != aktif) lihatArsip = false;
+        aktif = baru;
+        // Pin, favorit, dan arsip disimpan terpisah untuk tiap nomor.
+        // Data lama (belum per nomor) ikut nomor pertama.
+        Set<String> ambil(String jenis) => {
+              ...?(c.getStringList('${jenis}_$aktif') ??
+                  (aktif == n.firstOrNull ? c.getStringList(jenis) : null))
+            };
+        favorit = ambil('favorit');
+        sematan = ambil('sematan');
+        arsip = ambil('arsip');
         kontak = {
           for (final r in k) r['number'] as String: r['nama'] as String
         };
@@ -414,7 +421,7 @@ class _ChatPageState extends State<ChatPage> implements Segar {
     setState(() {
       if (!sematan.remove(kunci)) sematan.add(kunci);
     });
-    await (await muatCatatan()).setStringList('sematan', sematan.toList());
+    await (await muatCatatan()).setStringList('sematan_$aktif', sematan.toList());
   }
 
   Future<void> ubahArsip(String kunci) async {
@@ -422,7 +429,7 @@ class _ChatPageState extends State<ChatPage> implements Segar {
       if (!arsip.remove(kunci)) arsip.add(kunci);
       if (arsip.isEmpty) lihatArsip = false;
     });
-    await (await muatCatatan()).setStringList('arsip', arsip.toList());
+    await (await muatCatatan()).setStringList('arsip_$aktif', arsip.toList());
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(notifKaca(tr(
           arsip.contains(kunci) ? 'Chat diarsipkan' : 'Dikeluarkan dari arsip')));
@@ -507,7 +514,7 @@ class _ChatPageState extends State<ChatPage> implements Segar {
     setState(() {
       if (!favorit.remove(kunci)) favorit.add(kunci);
     });
-    await (await muatCatatan()).setStringList('favorit', favorit.toList());
+    await (await muatCatatan()).setStringList('favorit_$aktif', favorit.toList());
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(notifKaca(tr(favorit.contains(kunci)
               ? 'Ditambahkan ke favorit'
@@ -672,7 +679,10 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                       : <String, int>{};
                   final tampil = [
                     if (aktif != null && saring != 3)
-                      for (final n in {...terakhir.keys, ...kontak.keys})
+                      for (final n in {
+                        ...terakhir.keys,
+                        if (kata.isNotEmpty) ...kontak.keys
+                      })
                         if ((saring != 1 || belum[n] != null) &&
                             (saring != 2 || favorit.contains(n)) &&
                             '${kontak[n] ?? ''} $n'.toLowerCase().contains(kata) &&
@@ -761,6 +771,8 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                                 cari: kata,
                                 hanyaBelum: saring == 1,
                                 hanyaFavorit: saring == 2,
+                                aktif: aktif,
+                                utama: nomor.firstOrNull,
                                 favorit: favorit,
                                 arsip: arsip,
                                 lihatArsip: lihatArsip,
