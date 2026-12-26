@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'bahasa.dart';
 import 'belum.dart';
 import 'chat.dart';
+import 'grup.dart';
 import 'kaca.dart';
 import 'main.dart';
 import 'suara.dart';
@@ -407,7 +408,7 @@ Widget barBalas(Balasan b, String nama, VoidCallback batal) => Padding(
 typedef _Tujuan = ({String nama, String? nomor, Object? grup});
 
 /// Daftar kontak, orang yang pernah chat, dan grup.
-Future<List<_Tujuan>> _daftarTujuan(String? saya) async {
+Future<List<_Tujuan>> _daftarTujuan(String? saya, String? utama) async {
   final kontak = {
     for (final r in await db.from('kontak').select())
       r['number'] as String: r['nama'] as String
@@ -427,6 +428,7 @@ Future<List<_Tujuan>> _daftarTujuan(String? saya) async {
   return [
     for (final n in nomor) (nama: kontak[n] ?? n, nomor: n, grup: null),
     for (final g in await db.from('grup').select())
+      if (grupDiNomor(g['id'], saya, utama))
       (nama: g['nama'] as String, nomor: null, grup: g['id'] as Object),
   ];
 }
@@ -437,7 +439,8 @@ Future<void> teruskan(BuildContext context, Map<String, dynamic> p) async {
     final pilihan =
         (await SharedPreferences.getInstance()).getString('nomor_aktif');
     final saya = mine.contains(pilihan) ? pilihan : mine.firstOrNull;
-    final daftar = await _daftarTujuan(saya);
+    await muatNomorGrup();
+    final daftar = await _daftarTujuan(saya, mine.firstOrNull);
     if (!context.mounted) return;
     final t = await showModalBottomSheet<_Tujuan>(
         context: context,
