@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,30 +14,101 @@ typedef Balasan = ({String dari, String isi});
 Map<String, dynamic> kolomBalas(Balasan? b) =>
     b == null ? {} : {'balas_dari': b.dari, 'balas_isi': b.isi};
 
-/// Menu saat pesan ditahan.
+/// Menu saat pesan ditahan, gaya iPhone: latar diburamkan, pesannya menonjol.
 void menuPesan(BuildContext context, Map<String, dynamic> p,
-    {required VoidCallback balas, void Function(String isi)? terjemahkan}) {
+    {required Widget pesan,
+    required bool aku,
+    required VoidCallback balas,
+    void Function(String isi)? terjemahkan}) {
   final isi = p['isi'] as String;
-  showCupertinoModalPopup(
+  HapticFeedback.mediumImpact();
+  FocusManager.instance.primaryFocus?.unfocus();
+  showGeneralDialog(
       context: context,
-      builder: (c) {
-        CupertinoActionSheetAction aksi(String label, VoidCallback jalan) =>
-            CupertinoActionSheetAction(
-                onPressed: () {
-                  Navigator.pop(c);
-                  jalan();
-                },
-                child: Text(tr(label)));
-        return CupertinoActionSheet(
-            actions: [
-              aksi('Balas', balas),
-              aksi('Teruskan', () => teruskan(context, p)),
-              aksi('Salin', () => Clipboard.setData(ClipboardData(text: isi))),
-              if (terjemahkan != null)
-                aksi('Terjemahkan', () => terjemahkan(isi)),
-            ],
-            cancelButton: CupertinoActionSheetAction(
-                onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))));
+      barrierDismissible: true,
+      barrierLabel: tr('Tutup'),
+      barrierColor: Colors.black26,
+      transitionDuration: const Duration(milliseconds: 220),
+      transitionBuilder: (_, anim, __, child) {
+        final halus = CurvedAnimation(parent: anim, curve: Curves.easeOut);
+        return BackdropFilter(
+          filter: ImageFilter.blur(
+              sigmaX: 14 * halus.value, sigmaY: 14 * halus.value),
+          child: FadeTransition(
+              opacity: halus,
+              child: ScaleTransition(
+                  scale: Tween(begin: 0.92, end: 1.0).animate(halus),
+                  child: child)),
+        );
+      },
+      pageBuilder: (c, _, __) {
+        Widget aksi(String label, IconData ikon, VoidCallback jalan) =>
+            InkWell(
+              onTap: () {
+                Navigator.pop(c);
+                jalan();
+              },
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                child: Row(children: [
+                  Expanded(
+                      child: Text(tr(label),
+                          style: const TextStyle(color: ink, fontSize: 16))),
+                  Icon(ikon, color: ink, size: 20),
+                ]),
+              ),
+            );
+        final menu = [
+          aksi('Balas', CupertinoIcons.reply, balas),
+          aksi('Teruskan', CupertinoIcons.arrowshape_turn_up_right,
+              () => teruskan(context, p)),
+          aksi('Salin', CupertinoIcons.doc_on_doc,
+              () => Clipboard.setData(ClipboardData(text: isi))),
+          if (terjemahkan != null)
+            aksi('Terjemahkan', CupertinoIcons.globe, () => terjemahkan(isi)),
+        ];
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.pop(c),
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Column(
+                      crossAxisAlignment: aku
+                          ? CrossAxisAlignment.end
+                          : CrossAxisAlignment.start,
+                      children: [
+                        IgnorePointer(child: pesan),
+                        const SizedBox(height: 10),
+                        Container(
+                          width: 240,
+                          clipBehavior: Clip.antiAlias,
+                          decoration: BoxDecoration(
+                              color: Colors.white.withAlpha(235),
+                              borderRadius: BorderRadius.circular(16)),
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child:
+                                Column(mainAxisSize: MainAxisSize.min, children: [
+                              for (var i = 0; i < menu.length; i++) ...[
+                                if (i > 0)
+                                  const Divider(
+                                      height: 1, color: Color(0x1F000000)),
+                                menu[i],
+                              ]
+                            ]),
+                          ),
+                        ),
+                      ]),
+                ),
+              ),
+            ),
+          ),
+        );
       });
 }
 
