@@ -71,7 +71,8 @@ Future<void> _tarik(BuildContext context, Map<String, dynamic> p) async {
     return;
   }
   // Foto dan suara ikut dihapus dari bucket, supaya tidak ada berkas yatim.
-  await hapusBerkasChat([p['foto'], p['audio']].whereType<String>().toList());
+  await hapusBerkasChat(
+      [p['foto'], p['audio'], p['file']].whereType<String>().toList());
 }
 
 Future<void> _simpanFoto(BuildContext context, String path) async {
@@ -216,7 +217,7 @@ void menuPesan(BuildContext context, Map<String, dynamic> p,
                 if (foto != null)
                   aksi('Simpan foto', CupertinoIcons.arrow_down_to_line,
                       () => _simpanFoto(context, foto))
-                else if (terjemahkan != null)
+                else if (terjemahkan != null && p['file'] == null)
                   aksi('Terjemahkan', CupertinoIcons.globe,
                       () => terjemahkan(isi)),
               ],
@@ -450,17 +451,28 @@ Future<void> teruskan(BuildContext context, Map<String, dynamic> p) async {
     String? foto = p['foto'] as String?;
     if (foto != null) {
       final bytes = await db.storage.from('chat').download(foto);
+      final akhiran = foto.contains('.stiker.')
+          ? 'stiker.${foto.split('.').last}'
+          : foto.endsWith('.gif') ? 'gif' : 'jpg';
       foto =
-          '${db.auth.currentUser!.id}/${DateTime.now().millisecondsSinceEpoch}.jpg';
+          '${db.auth.currentUser!.id}/${DateTime.now().millisecondsSinceEpoch}.$akhiran';
       await db.storage.from('chat').uploadBinary(foto, bytes);
     }
     String? audio = p['audio'] as String?;
     if (audio != null) audio = await salinSuara(audio);
+    String? file = p['file'] as String?;
+    if (file != null) {
+      final baru = '${db.auth.currentUser!.id}/'
+          '${DateTime.now().millisecondsSinceEpoch}/${file.split('/').last}';
+      await db.storage.from('chat').copy(file, baru);
+      file = baru;
+    }
     final data = {
       'isi': p['isi'],
       'diteruskan': true,
       if (foto != null) 'foto': foto,
       if (audio != null) 'audio': audio,
+      if (file != null) 'file': file,
     };
     if (t.grup != null) {
       await db.from('pesan_grup').insert({...data, 'grup_id': t.grup});
