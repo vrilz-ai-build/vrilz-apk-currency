@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'bahasa.dart';
+import 'grup.dart';
 import 'kaca.dart';
 import 'main.dart';
 
@@ -187,7 +188,15 @@ class _ChatPageState extends State<ChatPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Chat'), actions: [
-        IconButton(onPressed: muat, icon: const Icon(CupertinoIcons.refresh)),
+        IconButton(
+            onPressed: () {
+              ubahGrup.value++;
+              muat();
+            },
+            icon: const Icon(CupertinoIcons.refresh)),
+        IconButton(
+            onPressed: () => menuGrup(context),
+            icon: const Icon(Icons.group_add_outlined)),
         IconButton(
             onPressed: () => tambah(), icon: const Icon(CupertinoIcons.person_add)),
       ]),
@@ -228,7 +237,7 @@ class _ChatPageState extends State<ChatPage> {
                               onTap: () => Navigator.push(context,
                                   CupertinoPageRoute(builder: (_) => const RoomAi())),
                             )),
-                            const Divider(height: 1),
+                            const DaftarGrup(),
                             for (final n in semua)
                               tileKaca(ListTile(
                                 leading: const CircleAvatar(
@@ -489,6 +498,9 @@ class _RoomState extends State<Room> {
                                 : Alignment.centerLeft,
                             child: GestureDetector(
                               onLongPress: () => tahanPesan(p['isi']),
+                              onTap: (p['isi'] as String).contains(awalanLink)
+                                  ? () => gabungGrup(context, p['isi'])
+                                  : null,
                               child: Container(
                                 constraints: const BoxConstraints(maxWidth: 280),
                                 margin: const EdgeInsets.only(top: 6),
