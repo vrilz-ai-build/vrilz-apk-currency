@@ -124,10 +124,11 @@ class _ChatPageState extends State<ChatPage> {
     try {
       final n = await nomorSaya();
       final k = await db.from('kontak').select();
+      final pilihan = (await SharedPreferences.getInstance()).getString('nomor_aktif');
       if (!mounted) return;
       setState(() {
         nomor = n;
-        aktif = n.contains(aktif) ? aktif : n.firstOrNull;
+        aktif = n.contains(pilihan) ? pilihan : n.firstOrNull;
         kontak = {
           for (final r in k) r['number'] as String: r['nama'] as String
         };
@@ -210,21 +211,6 @@ class _ChatPageState extends State<ChatPage> {
                       return ListView(
                           padding: const EdgeInsets.only(bottom: 110),
                           children: [
-                            Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Wrap(spacing: 8, children: [
-                                for (final n in nomor)
-                                  ChoiceChip(
-                                      label: Text(n),
-                                      selected: n == aktif,
-                                      onSelected: (_) =>
-                                          setState(() => aktif = n)),
-                                if (nomor.length < 2)
-                                  ActionChip(
-                                      label: Text(tr('+ Nomor')),
-                                      onPressed: daftar),
-                              ]),
-                            ),
                             tileKaca(ListTile(
                               leading: const CircleAvatar(
                                   backgroundColor: red,
@@ -248,7 +234,7 @@ class _ChatPageState extends State<ChatPage> {
                                 leading: const CircleAvatar(
                                     child: Icon(CupertinoIcons.person_fill)),
                                 title: Text(kontak[n] ?? n),
-                                subtitle: Text(terakhir[n] ?? n,
+                                subtitle: Text(terakhir[n] ?? '',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis),
                                 trailing: kontak.containsKey(n)
@@ -747,10 +733,42 @@ class Pengaturan extends StatefulWidget {
 
 class _PengaturanState extends State<Pengaturan> {
   Map<String, dynamic>? profil;
+  List<String> nomor = [];
+  String? aktif;
+
+  Future<void> muatNomor() async {
+    try {
+      final n = await nomorSaya();
+      final p = (await SharedPreferences.getInstance()).getString('nomor_aktif');
+      if (!mounted) return;
+      setState(() {
+        nomor = n;
+        aktif = n.contains(p) ? p : n.firstOrNull;
+      });
+    } catch (e) {
+      if (mounted) pesanError(context, e);
+    }
+  }
+
+  Future<void> pakaiNomor(String n) async {
+    await (await SharedPreferences.getInstance()).setString('nomor_aktif', n);
+    if (mounted) setState(() => aktif = n);
+  }
+
+  Future<void> tambahNomor() async {
+    try {
+      final n = await db.rpc('buat_nomor') as String;
+      await pakaiNomor(n);
+      await muatNomor();
+    } catch (e) {
+      if (mounted) pesanError(context, e);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    muatNomor();
     profilSaya().then((p) => setState(() => profil = p));
   }
 
@@ -837,6 +855,25 @@ class _PengaturanState extends State<Pengaturan> {
               children: [
                 CupertinoListTile(
                     title: Text(db.auth.currentUser?.email ?? '')),
+              ]),
+          CupertinoListSection.insetGrouped(
+              backgroundColor: Colors.transparent,
+              decoration: hiasanKaca(20),
+              header: const Text('NOMOR SAYA'),
+              children: [
+                for (final n in nomor)
+                  CupertinoListTile(
+                    title: Text(n),
+                    trailing: n == aktif
+                        ? const Icon(CupertinoIcons.check_mark, color: red)
+                        : null,
+                    onTap: () => pakaiNomor(n),
+                  ),
+                if (nomor.length < 2)
+                  CupertinoListTile(
+                    title: const Text('+ Nomor', style: TextStyle(color: red)),
+                    onTap: tambahNomor,
+                  ),
               ]),
           CupertinoListSection.insetGrouped(
               backgroundColor: Colors.transparent,
