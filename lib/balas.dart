@@ -8,6 +8,7 @@ import 'bahasa.dart';
 import 'belum.dart';
 import 'chat.dart';
 import 'main.dart';
+import 'suara.dart';
 
 /// Pesan yang sedang dibalas.
 typedef Balasan = ({String dari, String isi});
@@ -69,13 +70,8 @@ Future<void> _tarik(BuildContext context, Map<String, dynamic> p) async {
     if (context.mounted) pesanError(context, e);
     return;
   }
-  final foto = p['foto'] as String?;
-  if (foto == null) return;
-  try {
-    await db.storage.from('chat').remove([foto]);
-  } catch (e) {
-    debugPrint('File foto tidak terhapus: $e');
-  }
+  // Foto dan suara ikut dihapus dari bucket, supaya tidak ada berkas yatim.
+  await hapusBerkasChat([p['foto'], p['audio']].whereType<String>().toList());
 }
 
 Future<void> _simpanFoto(BuildContext context, String path) async {
@@ -458,10 +454,13 @@ Future<void> teruskan(BuildContext context, Map<String, dynamic> p) async {
           '${db.auth.currentUser!.id}/${DateTime.now().millisecondsSinceEpoch}.jpg';
       await db.storage.from('chat').uploadBinary(foto, bytes);
     }
+    String? audio = p['audio'] as String?;
+    if (audio != null) audio = await salinSuara(audio);
     final data = {
       'isi': p['isi'],
       'diteruskan': true,
       if (foto != null) 'foto': foto,
+      if (audio != null) 'audio': audio,
     };
     if (t.grup != null) {
       await db.from('pesan_grup').insert({...data, 'grup_id': t.grup});
