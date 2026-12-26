@@ -294,10 +294,6 @@ class _TombolTambahState extends State<TombolTambah> {
                 CupertinoActionSheetAction(
                     onPressed: () => Navigator.pop(c, 'foto'),
                     child: Text(tr('Galeri'))),
-                if (Platform.isAndroid)
-                  CupertinoActionSheetAction(
-                      onPressed: () => Navigator.pop(c, 'live'),
-                      child: Text(tr('Foto Live'))),
                 CupertinoActionSheetAction(
                     onPressed: () => Navigator.pop(c, 'file'),
                     child: Text(tr('File'))),
@@ -315,20 +311,10 @@ class _TombolTambahState extends State<TombolTambah> {
         if (isi != null) await widget.kirimKontak(isi);
         return;
       }
-      // Foto live diambil lewat pemilih file supaya videonya tidak dibuang.
       final f = jenis == 'foto'
           ? await ImagePicker().pickImage(source: ImageSource.gallery)
-          : await openFile(acceptedTypeGroups: [
-              if (jenis == 'live')
-                const XTypeGroup(label: 'Foto', mimeTypes: ['image/jpeg'])
-            ]);
+          : await openFile();
       if (f == null || !mounted) return;
-      if (jenis == 'live' &&
-          !latin1.decode(await f.readAsBytes()).contains('ftyp')) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(notifKaca(tr('Foto ini tidak ada videonya, dikirim biasa')));
-      }
-      if (!mounted) return;
       if (jenis == 'file' && await f.length() > _maksimal) {
         throw 'File terlalu besar, maksimal 20 MB';
       }
