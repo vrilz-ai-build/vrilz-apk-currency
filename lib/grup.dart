@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
+import 'bahasa.dart';
 import 'chat.dart';
 import 'kaca.dart';
 import 'main.dart';
@@ -48,13 +49,100 @@ Future<void> gabungGrup(BuildContext context, String link) async {
   }
 }
 
-Widget tombolGabung(BuildContext context, String isi) => Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: FilledButton.tonalIcon(
-          onPressed: () => gabungGrup(context, isi),
-          icon: const Icon(Icons.group_add_outlined),
-          label: const Text('Gabung grup')),
+/// Isi gelembung pesan: kartu undangan, foto, atau teks biasa.
+Widget isiPesan(Map<String, dynamic> p, bool aku) {
+  final isi = p['isi'] as String;
+  final foto = p['foto'] as String?;
+  if (foto != null) return FotoChat(key: ValueKey(foto), path: foto);
+  final gaya = TextStyle(color: aku ? Colors.white : ink);
+  if (!isi.contains(awalanLink)) return Text(isi, style: gaya);
+  final kode = isi.split(awalanLink).last.split(RegExp(r'\s')).first;
+  final lain = isi.replaceAll('$awalanLink$kode', '').trim();
+  return Column(mainAxisSize: MainAxisSize.min, children: [
+    if (lain.isNotEmpty) Text(lain, style: gaya),
+    KartuUndangan(key: ValueKey(kode), kode: kode),
+  ]);
+}
+
+class KartuUndangan extends StatefulWidget {
+  const KartuUndangan({super.key, required this.kode});
+  final String kode;
+  @override
+  State<KartuUndangan> createState() => _KartuUndanganState();
+}
+
+class _KartuUndanganState extends State<KartuUndangan> {
+  Map<String, dynamic>? grup;
+  bool selesai = false;
+
+  @override
+  void initState() {
+    super.initState();
+    ubahGrup.addListener(muat);
+    muat();
+  }
+
+  @override
+  void dispose() {
+    ubahGrup.removeListener(muat);
+    super.dispose();
+  }
+
+  Future<void> muat() async {
+    try {
+      final r =
+          await db.rpc('info_grup', params: {'k': widget.kode}) as List;
+      if (!mounted) return;
+      setState(() {
+        grup = r.isEmpty ? null : Map<String, dynamic>.from(r.first as Map);
+        selesai = true;
+      });
+    } catch (e) {
+      debugPrint('Gagal memuat undangan: $e');
+      if (mounted) setState(() => selesai = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = grup;
+    return Container(
+      width: 230,
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+          color: const Color(0xFFF3E6E8),
+          borderRadius: BorderRadius.circular(16)),
+      child: !selesai
+          ? const CupertinoActivityIndicator()
+          : g == null
+              ? Text(tr('Undangan tidak berlaku'),
+                  style: const TextStyle(color: ink))
+              : Column(mainAxisSize: MainAxisSize.min, children: [
+                  fotoBulat(g['foto'] as String?, 28),
+                  const SizedBox(height: 8),
+                  Text(g['nama'] as String,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          color: ink, fontWeight: FontWeight.w700)),
+                  Text(tr('Undangan grup'),
+                      style:
+                          const TextStyle(color: Colors.black54, fontSize: 12)),
+                  const SizedBox(height: 8),
+                  if (g['sudah'] == true)
+                    Text(tr('Anda sudah bergabung'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            color: red, fontWeight: FontWeight.w600))
+                  else
+                    FilledButton(
+                        onPressed: () =>
+                            gabungGrup(context, '$awalanLink${widget.kode}'),
+                        child: Text(tr('Gabung grup'))),
+                ]),
     );
+  }
+}
 
 void menuGrup(BuildContext context) => showCupertinoModalPopup(
     context: context,
@@ -98,9 +186,7 @@ class DaftarGrup extends StatelessWidget {
           builder: (context, snap) => Column(children: [
                 for (final g in snap.data ?? <Map<String, dynamic>>[])
                   tileKaca(ListTile(
-                    leading: const CircleAvatar(
-                        backgroundColor: red,
-                        child: Icon(Icons.groups, color: Colors.white)),
+                    leading: fotoBulat(g['foto'] as String?),
                     title: Text(g['nama']),
                     subtitle: Text(g['deskripsi'],
                         maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -127,6 +213,26 @@ class _RoomGrupState extends State<RoomGrup> {
       .limit(200);
   Map<String, String> nama = {};
   Map<String, String?> foto = {};
+  late String? fotoGrup = widget.grup['foto'] as String?;
+
+  Future<void> gantiFotoGrup() async {
+    try {
+      final file = await pilihFoto(context);
+      if (file == null) return;
+      final path =
+          await unggah('avatars', file).timeout(const Duration(seconds: 60));
+      await db.rpc('set_foto_grup',
+          params: {'g': widget.grup['id'], 'f': path});
+      ubahGrup.value++;
+      if (mounted) setState(() => fotoGrup = path);
+    } catch (e) {
+      if (mounted) pesanError(context, e);
+    }
+  }
+
+  Future<void> kirimFoto(String path) => db
+      .from('pesan_grup')
+      .insert({'grup_id': widget.grup['id'], 'isi': '📷 Foto', 'foto': path});
 
   @override
   void initState() {
@@ -169,6 +275,12 @@ class _RoomGrupState extends State<RoomGrup> {
               actions: [
                 CupertinoActionSheetAction(
                     onPressed: () {
+                      Navigator.pop(s);
+                      gantiFotoGrup();
+                    },
+                    child: Text(tr('Ganti foto grup'))),
+                CupertinoActionSheetAction(
+                    onPressed: () {
                       Clipboard.setData(ClipboardData(text: link));
                       Navigator.pop(s);
                     },
@@ -202,7 +314,18 @@ class _RoomGrupState extends State<RoomGrup> {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: const Color(0xFFF7F1F2),
-        appBar: AppBar(title: Text(widget.grup['nama']), actions: [
+        appBar: AppBar(
+            title: GestureDetector(
+              onTap: info,
+              child: Row(children: [
+                fotoBulat(fotoGrup, 18),
+                const SizedBox(width: 10),
+                Expanded(
+                    child: Text(widget.grup['nama'],
+                        overflow: TextOverflow.ellipsis)),
+              ]),
+            ),
+            actions: [
           IconButton(
               onPressed: info, icon: const Icon(CupertinoIcons.info_circle)),
         ]),
@@ -234,14 +357,12 @@ class _RoomGrupState extends State<RoomGrup> {
                                   borderRadius: BorderRadius.circular(20)),
                               child: Column(mainAxisSize: MainAxisSize.min, children: [
                                 if (!aku) fotoBulat(foto[p['user_id']], 12),
-                                Text(
-                                  aku
-                                      ? p['isi']
-                                      : '${nama[p['user_id']] ?? 'Pengguna'}\n${p['isi']}',
-                                  style: TextStyle(
-                                      color: aku ? Colors.white : ink)),
-                                if ((p['isi'] as String).contains(awalanLink))
-                                  tombolGabung(context, p['isi']),
+                                if (!aku)
+                                  Text(nama[p['user_id']] ?? tr('Pengguna'),
+                                      style: const TextStyle(
+                                          color: ink,
+                                          fontWeight: FontWeight.w700)),
+                                isiPesan(p, aku),
                               ]),
                             ),
                           );
@@ -254,7 +375,8 @@ class _RoomGrupState extends State<RoomGrup> {
                 Expanded(
                     child: CupertinoTextField(
                         controller: teks,
-                        placeholder: 'Pesan',
+                        placeholder: tr('Pesan'),
+                        suffix: TombolFoto(kirim: kirimFoto),
                         padding: const EdgeInsets.all(14),
                         onSubmitted: (_) => kirim())),
                 IconButton.filled(
