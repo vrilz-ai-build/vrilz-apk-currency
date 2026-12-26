@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:quick_actions/quick_actions.dart';
@@ -80,15 +81,43 @@ class AuthGate extends StatelessWidget {
       );
 }
 
+// Windows: browser mengembalikan kode login ke server kecil di komputer ini.
+HttpServer? _serverLogin;
+
+Future<void> loginWindows() async {
+  await _serverLogin?.close(force: true);
+  final server =
+      await HttpServer.bind(InternetAddress.loopbackIPv4, 43823);
+  _serverLogin = server;
+  try {
+    final auth = Supabase.instance.client.auth;
+    await auth.signInWithOAuth(OAuthProvider.google,
+        redirectTo: 'http://127.0.0.1:43823');
+    final req = await server
+        .firstWhere((r) => r.uri.queryParameters.containsKey('code'))
+        .timeout(const Duration(minutes: 5));
+    req.response.headers.contentType = ContentType.html;
+    req.response.write('<h2>Login selesai. Kembali ke aplikasi.</h2>');
+    await req.response.close();
+    await auth.exchangeCodeForSession(req.uri.queryParameters['code']!);
+  } finally {
+    await server.close(force: true);
+  }
+}
+
 class Login extends StatelessWidget {
   const Login({super.key});
 
   Future<void> login(BuildContext context) async {
     try {
-      await Supabase.instance.client.auth.signInWithOAuth(
-        OAuthProvider.google,
-        redirectTo: 'scansoal://login',
-      );
+      if (Platform.isWindows) {
+        await loginWindows();
+      } else {
+        await Supabase.instance.client.auth.signInWithOAuth(
+          OAuthProvider.google,
+          redirectTo: 'scansoal://login',
+        );
+      }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
@@ -173,6 +202,7 @@ class _HomeState extends State<Home> {
     profilSaya().then((p) {
       if (mounted) setState(() => profil = p);
     });
+    if (Platform.isWindows) return;
     const actions = QuickActions();
     actions.initialize((type) {
       if (type == 'scan') {
@@ -339,8 +369,9 @@ class _ScanPageState extends State<ScanPage> {
     if (busy) return;
     setState(() => busy = true);
     try {
+      // Windows tidak punya kamera lewat image_picker: pilih dari file
       final img = await ImagePicker().pickImage(
-          source: source, maxWidth: 1280, maxHeight: 1280, imageQuality: 75);
+          source: Platform.isWindows ? ImageSource.gallery : source, maxWidth: 1280, maxHeight: 1280, imageQuality: 75);
       if (img == null || !mounted) return;
       setState(() => answer = '');
       final b64 = base64Encode(await img.readAsBytes());
