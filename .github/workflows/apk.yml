@@ -21,6 +21,8 @@ jobs:
           echo '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@android:color/black"/><foreground android:drawable="@drawable/ic_logo"/></adaptive-icon>' > $res/mipmap-anydpi-v26/ic_launcher.xml
       - name: Izin internet
         run: sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+      - name: minSdk untuk plugin rekam
+        run: sed -i -E 's/minSdk = .*/minSdk = 24/' android/app/build.gradle.kts
       - name: Pengaman Android
         run: sed -i 's|<application|<application android:allowBackup="false" android:usesCleartextTraffic="false"|' android/app/src/main/AndroidManifest.xml
       - name: Link balik setelah login Google
