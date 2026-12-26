@@ -20,6 +20,8 @@ import 'main.dart';
 
 SupabaseClient get db => Supabase.instance.client;
 const idAi = '__ai__';
+// Versi yang tampil di Pengaturan. Ganti setiap rilis baru.
+const versiApk = '1.0';
 
 Future<List<String>> nomorSaya() async => [
       for (final r in await db
@@ -1602,6 +1604,13 @@ class _PengaturanState extends State<Pengaturan> implements Segar {
                           'Download APK-nya: GANTI_LINK_DOWNLOAD_KAMU_DI_SINI')),
                 ),
               ]),
+          CupertinoListSection.insetGrouped(
+              backgroundColor: Colors.transparent,
+              decoration: hiasanKaca(20),children: const [
+            CupertinoListTile(
+                title: Text('Versi aplikasi'),
+                additionalInfo: Text(versiApk)),
+          ]),
           CupertinoListSection.insetGrouped(
               backgroundColor: Colors.transparent,
               decoration: hiasanKaca(20),children: [
