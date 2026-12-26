@@ -2,6 +2,8 @@ import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'bahasa.dart';
+import 'suara.dart';
 
 BoxDecoration hiasanKaca([double r = 24]) => BoxDecoration(
       gradient: LinearGradient(
@@ -254,8 +256,9 @@ PreferredSizeWidget headerKaca(BuildContext context,
       ),
     );
 
-/// Kolom kirim pesan bergaya liquid glass. Saat kolom kosong, tombol kanan
-/// berupa mikrofon (tahan untuk merekam); saat ada teks, berubah jadi kirim.
+/// Kolom kirim pesan gaya iPhone dalam satu kaca: kamera di kiri, teks di tengah,
+/// dan mikrofon di kanan (berubah jadi kirim saat ada teks). Saat merekam, teks
+/// diganti indikator durasi di dalam kolom yang sama.
 Widget inputKaca(
         {required TextEditingController teks,
         required FocusNode fokus,
@@ -265,34 +268,53 @@ Widget inputKaca(
         required VoidCallback kirim}) =>
     Padding(
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Expanded(
-          child: kacaCair(
-            child: CupertinoTextField(
-                controller: teks,
-                focusNode: fokus,
-                placeholder: petunjuk,
-                decoration: null,
-                minLines: 1,
-                maxLines: 5,
-                suffix: kamera,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14)),
+      child: kacaCair(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          kamera,
+          Expanded(
+            child: ValueListenableBuilder<Duration?>(
+              valueListenable: statusRekam,
+              builder: (_, rekam, __) => rekam != null
+                  ? _indikatorRekam(rekam)
+                  : CupertinoTextField(
+                      controller: teks,
+                      focusNode: fokus,
+                      placeholder: petunjuk,
+                      decoration: null,
+                      minLines: 1,
+                      maxLines: 5,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 13)),
+            ),
           ),
-        ),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: teks,
+            builder: (_, nilai, __) => nilai.text.trim().isEmpty
+                ? mikrofon
+                : IconButton(
+                    onPressed: kirim,
+                    icon: const Icon(CupertinoIcons.arrow_up, color: _merah)),
+          ),
+        ]),
+      ),
+    );
+
+/// Indikator saat merekam: titik merah, durasi, dan petunjuk untuk melepas.
+Widget _indikatorRekam(Duration d) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
+      child: Row(children: [
+        const Icon(CupertinoIcons.circle_fill, size: 10, color: _merah),
         const SizedBox(width: 8),
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: teks,
-          builder: (_, nilai, __) => kacaCair(
-              child: nilai.text.trim().isEmpty
-                  ? mikrofon
-                  : SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: IconButton(
-                          onPressed: kirim,
-                          icon: const Icon(CupertinoIcons.arrow_up,
-                              color: _merah)))),
+        Text(formatDurasi(d),
+            style: const TextStyle(
+                color: Color(0xFF1C1B1F),
+                fontSize: 15,
+                fontWeight: FontWeight.w500)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(tr('Lepas untuk kirim'),
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFF8A8286), fontSize: 13)),
         ),
       ]),
     );
