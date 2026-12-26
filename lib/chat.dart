@@ -18,6 +18,7 @@ import 'grup.dart';
 import 'pratinjau.dart';
 import 'privasi.dart';
 import 'kaca.dart';
+import 'kontak.dart';
 import 'main.dart';
 import 'stiker.dart';
 import 'suara.dart';
@@ -395,6 +396,13 @@ class _ChatPageState extends State<ChatPage> implements Segar {
     }
   }
 
+  /// Pilih dari kontak tersimpan, lalu langsung buka chatnya.
+  Future<void> daftarKontak() async {
+    final isi = await pilihKontak(context);
+    final k = isi == null ? null : bacaKontak(isi);
+    if (k != null && mounted) await chatKontak(context, k);
+  }
+
   Set<String> sematan = {};
 
   Future<void> ubahSematan(String kunci) async {
@@ -556,6 +564,7 @@ class _ChatPageState extends State<ChatPage> implements Segar {
             tombolBulat(
                 CupertinoIcons.add,
                 () => menu([
+                      ('Daftar kontak', () => daftarKontak()),
                       ('Simpan kontak', () => tambah()),
                       ('Grup baru / gabung grup', () => menuGrup(context)),
                     ]),
