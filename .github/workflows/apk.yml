@@ -14,10 +14,12 @@ jobs:
         run: sed -i 's|android:label="[^"]*"|android:label="VrilzzSert"|' android/app/src/main/AndroidManifest.xml
       - name: Izin internet
         run: sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+      - name: Pengaman Android
+        run: sed -i 's|<application|<application android:allowBackup="false" android:usesCleartextTraffic="false"|' android/app/src/main/AndroidManifest.xml
       - name: Link balik setelah login Google
         run: |
           sed -i 's|</activity>|<meta-data android:name="flutter_deeplinking_enabled" android:value="false"/><intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="scansoal" android:host="login"/></intent-filter></activity>|' android/app/src/main/AndroidManifest.xml
-      - run: flutter build apk --release --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} --dart-define=SUPABASE_KEY=${{ secrets.SUPABASE_KEY }}
+      - run: flutter build apk --release --obfuscate --split-debug-info=build/debug-info --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} --dart-define=SUPABASE_KEY=${{ secrets.SUPABASE_KEY }}
       - uses: actions/upload-artifact@v4
         with:
           name: VrilzzSert-apk
@@ -40,7 +42,7 @@ jobs:
         run: |
           plutil -insert CFBundleURLTypes -json '[{"CFBundleURLSchemes":["scansoal"]}]' ios/Runner/Info.plist
           plutil -replace FlutterDeepLinkingEnabled -bool NO ios/Runner/Info.plist
-      - run: flutter build ios --release --no-codesign --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} --dart-define=SUPABASE_KEY=${{ secrets.SUPABASE_KEY }}
+      - run: flutter build ios --release --obfuscate --split-debug-info=build/debug-info --no-codesign --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} --dart-define=SUPABASE_KEY=${{ secrets.SUPABASE_KEY }}
       - name: Bungkus jadi IPA (belum ditandatangani)
         run: |
           mkdir Payload
