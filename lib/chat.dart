@@ -206,7 +206,10 @@ class _ChatPageState extends State<ChatPage> implements Segar {
     super.initState();
     muatCatatan().then((c) {
       if (mounted) {
-        setState(() => favorit = {...?c.getStringList('favorit')});
+        setState(() {
+          favorit = {...?c.getStringList('favorit')};
+          sematan = {...?c.getStringList('sematan')};
+        });
       }
     });
     muat();
@@ -277,6 +280,86 @@ class _ChatPageState extends State<ChatPage> implements Segar {
       await muat();
     } catch (e) {
       if (mounted) pesanError(context, 'Nomor tidak terdaftar');
+    }
+  }
+
+  Set<String> sematan = {};
+
+  Future<void> ubahSematan(String kunci) async {
+    setState(() {
+      if (!sematan.remove(kunci)) sematan.add(kunci);
+    });
+    await (await muatCatatan()).setStringList('sematan', sematan.toList());
+  }
+
+  /// Popup saat chat orang atau grup ditahan. Kunci grup diawali 'g_'.
+  void menuTahan(String kunci) {
+    HapticFeedback.mediumImpact();
+    final grup = kunci.startsWith('g_');
+    showCupertinoModalPopup(
+        context: context,
+        builder: (c) => CupertinoActionSheet(
+              title: Text(grup ? 'Grup' : kontak[kunci] ?? kunci),
+              actions: [
+                for (final (label, merah, jalan) in [
+                  (sematan.contains(kunci) ? 'Lepas pin' : 'Pin chat', false,
+                      () => ubahSematan(kunci)),
+                  (favorit.contains(kunci) ? 'Hapus favorit' : 'Jadikan favorit',
+                      false, () => ubahFavorit(kunci)),
+                  ('Hapus chat', true, () => hapusChat(kunci)),
+                ])
+                  CupertinoActionSheetAction(
+                      isDestructiveAction: merah,
+                      onPressed: () {
+                        Navigator.pop(c);
+                        jalan();
+                      },
+                      child: Text(tr(label))),
+              ],
+              cancelButton: CupertinoActionSheetAction(
+                  onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
+            ));
+  }
+
+  Future<void> hapusChat(String kunci) async {
+    final yakin = await showCupertinoDialog<bool>(
+        context: context,
+        builder: (c) => CupertinoAlertDialog(
+              title: Text(tr('Hapus chat')),
+              content: const Text(
+                  'Pesan hilang dari HP ini saja. Lawan chat tetap punya.'),
+              actions: [
+                CupertinoDialogAction(
+                    onPressed: () => Navigator.pop(c),
+                    child: Text(tr('Batal'))),
+                CupertinoDialogAction(
+                    isDestructiveAction: true,
+                    onPressed: () => Navigator.pop(c, true),
+                    child: const Text('Hapus')),
+              ],
+            ));
+    if (yakin != true) return;
+    try {
+      final grup = kunci.startsWith('g_');
+      final q = db.from(grup ? 'pesan_grup' : 'pesan').select('id');
+      final r = await (grup
+              ? q.eq('grup_id', kunci.substring(2))
+              : q.or('and(dari.eq."$aktif",ke.eq."$kunci"),'
+                  'and(dari.eq."$kunci",ke.eq."$aktif")'))
+          .order('id', ascending: false)
+          .limit(1);
+      final sampai = r.isEmpty ? 0 : r.first['id'] as int;
+      await bersihkanChat(
+          grup ? kunciGrup(kunci.substring(2)) : kunciPribadi(aktif!, kunci),
+          sampai);
+      if (grup) {
+        await (await muatCatatan())
+            .setInt(kunciGrup(kunci.substring(2)), sampai);
+        ubahGrup.value++;
+      }
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (mounted) pesanError(context, e);
     }
   }
 
@@ -443,7 +526,8 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                     }
                   }
                   final belum = snap.hasData && aktif != null
-                      ? hitungBelum(snap.data!, aktif!)
+                      ? hitungBelum(
+                          snap.data!.where((p) => !tersembunyi(p)).toList(), aktif!)
                       : <String, int>{};
                   final tampil = [
                     if (aktif != null && saring != 3)
@@ -451,7 +535,14 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                         if ((saring != 1 || belum[n] != null) &&
                             (saring != 2 || favorit.contains(n)) &&
                             '${kontak[n] ?? ''} $n'.toLowerCase().contains(kata))
-                          n
+                          if (terakhir.containsKey(n) ||
+                              kata.isNotEmpty ||
+                              !chatDihapus(kunciPribadi(aktif!, n)))
+                            n
+                  ];
+                  final urut = [
+                    ...tampil.where(sematan.contains),
+                    ...tampil.where((n) => !sematan.contains(n)),
                   ];
                   return ListView(
                       padding: const EdgeInsets.only(bottom: 110),
@@ -495,14 +586,18 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                                 onPressed: daftar,
                                 child: Text(tr('Daftar, dapatkan nomor'))),
                           )
-                        else
-                          DaftarGrup(
-                              cari: kata,
-                              hanyaBelum: saring == 1,
-                              hanyaFavorit: saring == 2,
-                              favorit: favorit,
-                              tahan: ubahFavorit),
-                        for (final n in tampil)
+                        for (final disemat in const [true, false]) ...[
+                          if (aktif != null)
+                            DaftarGrup(
+                                cari: kata,
+                                hanyaBelum: saring == 1,
+                                hanyaFavorit: saring == 2,
+                                favorit: favorit,
+                                sematan: sematan,
+                                disemat: disemat,
+                                tahan: menuTahan),
+                          for (final n in urut.where(
+                              (n) => sematan.contains(n) == disemat))
                           ListTile(
                             leading: fotoBulat(fotoNomor[n], 26),
                             title: Text(kontak[n] ?? n,
@@ -512,13 +607,15 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                                 maxLines: 1, overflow: TextOverflow.ellipsis),
                             trailing:
                                 Row(mainAxisSize: MainAxisSize.min, children: [
+                              if (disemat)
+                                const Icon(CupertinoIcons.pin_fill, size: 14),
                               if (belum[n] != null) angkaBelum(belum[n]!),
                               if (!kontak.containsKey(n))
                                 TextButton(
                                     onPressed: () => tambah(n),
                                     child: Text(tr('Simpan'))),
                             ]),
-                            onLongPress: () => ubahFavorit(n),
+                            onLongPress: () => menuTahan(n),
                             onTap: () => Navigator.push(
                                 context,
                                 CupertinoPageRoute(
@@ -528,6 +625,7 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                                         nama: kontak[n] ?? n,
                                         foto: fotoNomor[n]))),
                           ),
+                        ],
                         if (saring == 2 && favorit.isEmpty)
                           Padding(
                             padding: const EdgeInsets.all(32),
