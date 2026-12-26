@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'bahasa.dart';
 import 'main.dart';
 
 SupabaseClient get db => Supabase.instance.client;
@@ -22,7 +23,7 @@ Future<Map<String, dynamic>> profilSaya() async {
   final uid = db.auth.currentUser!.id;
   final ada = await db.from('profil').select().eq('user_id', uid).maybeSingle();
   if (ada != null) return ada;
-  final nama = db.auth.currentUser?.userMetadata?['full_name'] as String? ?? 'Pengguna';
+  final nama = db.auth.currentUser?.userMetadata?['full_name'] as String? ?? tr('Pengguna');
   await db.from('profil').insert({'user_id': uid, 'nama': nama});
   return {'user_id': uid, 'nama': nama, 'foto': null, 'centang_biru': true};
 }
@@ -51,14 +52,14 @@ Future<XFile?> pilihFoto(BuildContext context) => showCupertinoModalPopup<XFile?
           CupertinoActionSheetAction(
               onPressed: () => Navigator.pop(
                   c, ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 80)),
-              child: const Text('Kamera')),
+              child: Text(tr('Kamera'))),
           CupertinoActionSheetAction(
               onPressed: () => Navigator.pop(
                   c, ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 80)),
-              child: const Text('Galeri')),
+              child: Text(tr('Galeri'))),
         ],
         cancelButton: CupertinoActionSheetAction(
-            onPressed: () => Navigator.pop(c), child: const Text('Batal')),
+            onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
       ),
     ).then((v) => v as Future<XFile?>?).then((f) => f);
 
@@ -69,7 +70,7 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
-  int tab = 0;
+  static int tab = 0;
 
   Widget item(int i, IconData icon, String label) => Expanded(
         child: GestureDetector(
@@ -98,6 +99,7 @@ class _ShellState extends State<Shell> {
         body: switch (tab) {
           0 => const Home(),
           1 => const ChatPage(),
+          2 => const StatusPage(),
           _ => const Pengaturan(),
         },
         bottomNavigationBar: SafeArea(
@@ -121,9 +123,10 @@ class _ShellState extends State<Shell> {
                     border: Border.all(color: Colors.white, width: 1.2),
                   ),
                   child: Row(children: [
-                    item(0, CupertinoIcons.house_fill, 'Beranda'),
+                    item(0, CupertinoIcons.house_fill, tr('Beranda')),
                     item(1, CupertinoIcons.chat_bubble_2_fill, 'Chat'),
-                    item(2, CupertinoIcons.gear_solid, 'Pengaturan'),
+                    item(2, Icons.donut_large, tr('Status')),
+                    item(3, CupertinoIcons.gear_solid, tr('Pengaturan')),
                   ]),
                 ),
               ),
@@ -143,22 +146,15 @@ class _ChatPageState extends State<ChatPage> {
   List<String> nomor = [];
   String? aktif;
   Map<String, String> kontak = {};
-  List<Map<String, dynamic>> cerita = [];
   final stream = db
       .from('pesan')
       .stream(primaryKey: ['id'])
       .order('id', ascending: false)
       .limit(500);
-  final streamCerita =
-      db.from('cerita').stream(primaryKey: ['id']).order('dibuat', ascending: false);
-
   @override
   void initState() {
     super.initState();
     muat();
-    streamCerita.listen((rows) {
-      if (mounted) setState(() => cerita = rows);
-    });
   }
 
   Future<void> muat() async {
@@ -194,10 +190,10 @@ class _ChatPageState extends State<ChatPage> {
     final ok = await showCupertinoDialog<bool>(
       context: context,
       builder: (c) => CupertinoAlertDialog(
-        title: const Text('Simpan kontak'),
+        title: Text(tr('Simpan kontak')),
         content: Column(children: [
           const SizedBox(height: 12),
-          CupertinoTextField(controller: nama, placeholder: 'Nama'),
+          CupertinoTextField(controller: nama, placeholder: tr('Nama')),
           const SizedBox(height: 8),
           CupertinoTextField(
               controller: no, keyboardType: TextInputType.phone),
@@ -205,10 +201,10 @@ class _ChatPageState extends State<ChatPage> {
         actions: [
           CupertinoDialogAction(
               onPressed: () => Navigator.pop(c),
-              child: const Text('Batal')),
+              child: Text(tr('Batal'))),
           CupertinoDialogAction(
               onPressed: () => Navigator.pop(c, true),
-              child: const Text('Simpan')),
+              child: Text(tr('Simpan'))),
         ],
       ),
     );
@@ -223,29 +219,8 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
-  Future<void> tambahCerita() async {
-    final foto = await pilihFoto(context);
-    if (foto == null) return;
-    try {
-      final path = await unggah('cerita', foto);
-      await db.from('cerita').insert({'foto': path});
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Story dibagikan')));
-      }
-    } catch (e) {
-      if (mounted) pesanError(context, e);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final ceritaOrang = <String, List<Map<String, dynamic>>>{};
-    for (final c in cerita) {
-      ceritaOrang.putIfAbsent(c['user_id'] as String, () => []).add(c);
-    }
-    final milikku = ceritaOrang.remove(db.auth.currentUser!.id);
-
     return Scaffold(
       appBar: AppBar(title: const Text('Chat'), actions: [
         IconButton(onPressed: muat, icon: const Icon(CupertinoIcons.refresh)),
@@ -256,10 +231,8 @@ class _ChatPageState extends State<ChatPage> {
           ? Center(
               child: FilledButton(
                   onPressed: daftar,
-                  child: const Text('Daftar, dapatkan nomor')))
-          : Row(children: [
-              Expanded(
-                child: StreamBuilder<List<Map<String, dynamic>>>(
+                  child: Text(tr('Daftar, dapatkan nomor'))))
+          : StreamBuilder<List<Map<String, dynamic>>>(
                     stream: stream,
                     builder: (context, snap) {
                       final terakhir = <String, String>{};
@@ -285,7 +258,7 @@ class _ChatPageState extends State<ChatPage> {
                                           setState(() => aktif = n)),
                                 if (nomor.length < 2)
                                   ActionChip(
-                                      label: const Text('+ Nomor'),
+                                      label: Text(tr('+ Nomor')),
                                       onPressed: daftar),
                               ]),
                             ),
@@ -302,7 +275,7 @@ class _ChatPageState extends State<ChatPage> {
                                 Icon(Icons.verified,
                                     color: Colors.blue, size: 17),
                               ]),
-                              subtitle: const Text('Asisten AI • tanya apa saja'),
+                              subtitle: Text(tr('Asisten AI • tanya apa saja')),
                               onTap: () => Navigator.push(context,
                                   CupertinoPageRoute(builder: (_) => const RoomAi())),
                             ),
@@ -319,7 +292,7 @@ class _ChatPageState extends State<ChatPage> {
                                     ? null
                                     : TextButton(
                                         onPressed: () => tambah(n),
-                                        child: const Text('Simpan')),
+                                        child: Text(tr('Simpan'))),
                                 onTap: () => Navigator.push(
                                     context,
                                     CupertinoPageRoute(
@@ -330,62 +303,89 @@ class _ChatPageState extends State<ChatPage> {
                               ),
                           ]);
                     }),
-              ),
-              Container(
-                width: 68,
-                color: Colors.black.withAlpha(5),
-                child: ListView(padding: const EdgeInsets.only(top: 12, bottom: 110), children: [
-                  GestureDetector(
-                    onTap: tambahCerita,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Column(children: [
-                        CircleAvatar(
-                          radius: 24,
-                          backgroundColor: const Color(0xFFF3E6E8),
-                          child: Icon(Icons.add, color: red),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(milikku == null ? 'Story' : 'Tambah',
-                            style: const TextStyle(fontSize: 9)),
-                      ]),
-                    ),
-                  ),
-                  if (milikku != null)
-                    _avatarCerita(context, milikku, 'Kamu'),
-                  for (final e in ceritaOrang.entries)
-                    _avatarCerita(context, e.value, kontak[e.value.first['user_id']] ?? 'Orang'),
-                ]),
-              ),
-            ]),
     );
   }
+}
 
-  Widget _avatarCerita(
-          BuildContext context, List<Map<String, dynamic>> list, String nama) =>
-      GestureDetector(
+class StatusPage extends StatefulWidget {
+  const StatusPage({super.key});
+  @override
+  State<StatusPage> createState() => _StatusPageState();
+}
+
+class _StatusPageState extends State<StatusPage> {
+  final stream =
+      db.from('cerita').stream(primaryKey: ['id']).order('dibuat', ascending: false);
+  Map<String, String> namaOrang = {};
+
+  @override
+  void initState() {
+    super.initState();
+    db.from('profil').select('user_id,nama').then((r) {
+      if (mounted) {
+        setState(() => namaOrang = {
+              for (final p in r) p['user_id'] as String: p['nama'] as String
+            });
+      }
+    });
+  }
+
+  Future<void> tambahCerita() async {
+    final foto = await pilihFoto(context);
+    if (foto == null) return;
+    try {
+      final path = await unggah('cerita', foto);
+      await db.from('cerita').insert({'foto': path});
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(tr('Story dibagikan'))));
+      }
+    } catch (e) {
+      if (mounted) pesanError(context, e);
+    }
+  }
+
+  Widget baris(List<Map<String, dynamic>> list, String nama) => ListTile(
+        leading: Container(
+          padding: const EdgeInsets.all(2.5),
+          decoration: const BoxDecoration(shape: BoxShape.circle, color: red),
+          child: CircleAvatar(
+              backgroundImage:
+                  NetworkImage(urlFoto(list.first['foto'], 'cerita')!)),
+        ),
+        title: Text(nama),
         onTap: () => Navigator.push(context,
             CupertinoPageRoute(builder: (_) => LihatCerita(list: list, nama: nama))),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(children: [
-            Container(
-              padding: const EdgeInsets.all(2.5),
-              decoration: BoxDecoration(
-                  shape: BoxShape.circle, gradient: redGradient),
-              child: CircleAvatar(
-                radius: 22,
-                backgroundColor: Colors.white,
-                backgroundImage: NetworkImage(urlFoto(list.first['foto'], 'cerita')!),
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(nama,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 9)),
-          ]),
-        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(tr('Status'))),
+        body: StreamBuilder<List<Map<String, dynamic>>>(
+            stream: stream,
+            builder: (context, snap) {
+              final orang = <String, List<Map<String, dynamic>>>{};
+              for (final c in snap.data ?? <Map<String, dynamic>>[]) {
+                orang.putIfAbsent(c['user_id'] as String, () => []).add(c);
+              }
+              final milikku = orang.remove(db.auth.currentUser!.id);
+              return ListView(
+                  padding: const EdgeInsets.only(bottom: 110),
+                  children: [
+                    ListTile(
+                      leading: const CircleAvatar(
+                          backgroundColor: red,
+                          child: Icon(Icons.add, color: Colors.white)),
+                      title: Text(tr('Tambah status')),
+                      subtitle: Text(tr('Hilang setelah 24 jam')),
+                      onTap: tambahCerita,
+                    ),
+                    if (milikku != null) baris(milikku, tr('Status saya')),
+                    const Divider(height: 1),
+                    for (final e in orang.entries)
+                      baris(e.value, namaOrang[e.key] ?? tr('Pengguna')),
+                  ]);
+            }),
       );
 }
 
@@ -477,11 +477,11 @@ class _RoomState extends State<Room> {
       showCupertinoDialog(
           context: context,
           builder: (c) => CupertinoAlertDialog(
-                title: const Text('Terjemahan'),
+                title: Text(tr('Terjemahan')),
                 content: Text(res.data['hasil'] as String? ?? '-'),
                 actions: [
                   CupertinoDialogAction(
-                      onPressed: () => Navigator.pop(c), child: const Text('Tutup'))
+                      onPressed: () => Navigator.pop(c), child: Text(tr('Tutup')))
                 ],
               ));
     } catch (e) {
@@ -498,15 +498,15 @@ class _RoomState extends State<Room> {
               Navigator.pop(c);
               Clipboard.setData(ClipboardData(text: isi));
             },
-            child: const Text('Salin')),
+            child: Text(tr('Salin'))),
         CupertinoActionSheetAction(
             onPressed: () {
               Navigator.pop(c);
               terjemahkan(isi);
             },
-            child: const Text('Terjemahkan')),
+            child: Text(tr('Terjemahkan'))),
       ], cancelButton: CupertinoActionSheetAction(
-          onPressed: () => Navigator.pop(c), child: const Text('Batal'))));
+          onPressed: () => Navigator.pop(c), child: Text(tr('Batal')))));
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -580,7 +580,7 @@ class _RoomState extends State<Room> {
                 Expanded(
                     child: CupertinoTextField(
                         controller: teks,
-                        placeholder: 'Pesan',
+                        placeholder: tr('Pesan'),
                         padding: const EdgeInsets.all(14),
                         onSubmitted: (_) => kirim())),
                 IconButton.filled(
@@ -666,7 +666,7 @@ class _RoomAiState extends State<RoomAi> {
                 Expanded(
                     child: CupertinoTextField(
                         controller: teks,
-                        placeholder: 'Tanya apa saja...',
+                        placeholder: tr('Tanya apa saja...'),
                         padding: const EdgeInsets.all(14),
                         onSubmitted: (_) => kirim())),
                 IconButton.filled(
@@ -711,15 +711,15 @@ class _PengaturanState extends State<Pengaturan> {
     final ok = await showCupertinoDialog<bool>(
         context: context,
         builder: (c) => CupertinoAlertDialog(
-              title: const Text('Nama kamu'),
+              title: Text(tr('Nama kamu')),
               content: Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: CupertinoTextField(controller: ctrl)),
               actions: [
                 CupertinoDialogAction(
-                    onPressed: () => Navigator.pop(c), child: const Text('Batal')),
+                    onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
                 CupertinoDialogAction(
-                    onPressed: () => Navigator.pop(c, true), child: const Text('Simpan')),
+                    onPressed: () => Navigator.pop(c, true), child: Text(tr('Simpan'))),
               ],
             ));
     if (ok != true || ctrl.text.trim().isEmpty) return;
@@ -734,8 +734,11 @@ class _PengaturanState extends State<Pengaturan> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Pengaturan')),
-        body: ListView(children: [
+        backgroundColor: CupertinoColors.systemGroupedBackground,
+        appBar: AppBar(
+            backgroundColor: CupertinoColors.systemGroupedBackground,
+            title: Text(tr('Pengaturan'))),
+        body: ListView(padding: const EdgeInsets.only(bottom: 120), children: [
           const SizedBox(height: 12),
           Center(
             child: GestureDetector(
@@ -768,27 +771,35 @@ class _PengaturanState extends State<Pengaturan> {
                   child: Text(profil?['nama'] as String? ?? '...',
                       style: const TextStyle(fontWeight: FontWeight.w700, color: ink)))),
           CupertinoListSection.insetGrouped(
-              header: const Text('AKUN'),
+              header: Text(tr('AKUN')),
               children: [
                 CupertinoListTile(
                     title: Text(db.auth.currentUser?.email ?? '')),
               ]),
           CupertinoListSection.insetGrouped(
-              header: const Text('PRIVASI & KEAMANAN'),
-              footer: const Text(
-                  'Kalau dimatikan, orang yang kamu ajak chat cuma lihat centang abu-abu (terkirim), tidak tahu kamu sudah baca.'),
+              header: Text(tr('PRIVASI & KEAMANAN')),
+              footer: Text(
+                  tr('Kalau dimatikan, orang yang kamu ajak chat cuma lihat centang abu-abu (terkirim), tidak tahu kamu sudah baca.')),
               children: [
                 CupertinoListTile(
-                    title: const Text('Tampilkan centang biru'),
+                    title: Text(tr('Tampilkan centang biru')),
                     trailing: CupertinoSwitch(
                         value: profil?['centang_biru'] as bool? ?? true,
                         onChanged: profil == null ? null : ubahPrivasi)),
               ]),
+          CupertinoListSection.insetGrouped(children: [
+            CupertinoListTile(
+              title: Text(tr('Bahasa')),
+              additionalInfo: Text(daftarBahasa[bahasa.value]!),
+              trailing: const CupertinoListTileChevron(),
+              onTap: () => pilihBahasa(context),
+            ),
+          ]),
           CupertinoListSection.insetGrouped(
-              header: const Text('AJAK TEMAN'),
+              header: Text(tr('AJAK TEMAN')),
               children: [
                 CupertinoListTile(
-                  title: const Text('Bagikan aplikasi'),
+                  title: Text(tr('Bagikan aplikasi')),
                   leading: const Icon(CupertinoIcons.share, color: red),
                   onTap: () => SharePlus.instance.share(ShareParams(
                       text:
@@ -798,7 +809,7 @@ class _PengaturanState extends State<Pengaturan> {
               ]),
           CupertinoListSection.insetGrouped(children: [
             CupertinoListTile(
-                title: const Text('Keluar', style: TextStyle(color: red)),
+                title: Text(tr('Keluar'), style: TextStyle(color: red)),
                 onTap: () => db.auth.signOut()),
           ]),
         ]),
