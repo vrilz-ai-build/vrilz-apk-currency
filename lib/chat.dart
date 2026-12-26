@@ -42,6 +42,13 @@ void pesanError(BuildContext c, Object e) {
       content: Text(e is PostgrestException ? e.message : 'Gagal: $e')));
 }
 
+Widget fotoBulat(String? path, [double r = 20]) => CircleAvatar(
+      radius: r,
+      foregroundImage:
+          path == null ? null : NetworkImage(urlFoto(path, 'avatars')!),
+      child: Icon(CupertinoIcons.person_fill, size: r),
+    );
+
 Future<String?> unggah(String bucket, XFile file) async {
   final uid = db.auth.currentUser!.id;
   final path = '$uid/${DateTime.now().millisecondsSinceEpoch}.jpg';
@@ -111,6 +118,7 @@ class _ChatPageState extends State<ChatPage> {
   List<String> nomor = [];
   String? aktif;
   Map<String, String> kontak = {};
+  Map<String, String?> fotoNomor = {};
   final stream = db
       .from('pesan')
       .stream(primaryKey: ['id'])
@@ -135,6 +143,11 @@ class _ChatPageState extends State<ChatPage> {
           for (final r in k) r['number'] as String: r['nama'] as String
         };
       });
+      final f = await db.rpc('foto_nomor') as List;
+      if (!mounted) return;
+      setState(() => fotoNomor = {
+            for (final r in f) r['number'] as String: r['foto'] as String?
+          });
     } catch (e) {
       if (mounted) pesanError(context, e);
     }
@@ -241,8 +254,7 @@ class _ChatPageState extends State<ChatPage> {
                             const DaftarGrup(),
                             for (final n in semua)
                               tileKaca(ListTile(
-                                leading: const CircleAvatar(
-                                    child: Icon(CupertinoIcons.person_fill)),
+                                leading: fotoBulat(fotoNomor[n]),
                                 title: Text(kontak[n] ?? n),
                                 subtitle: Text(terakhir[n] ?? '',
                                     maxLines: 1,
@@ -896,11 +908,23 @@ class _PengaturanState extends State<Pengaturan> {
 
   Future<void> gantiFoto() async {
     final foto = await pilihFoto(context);
-    if (foto == null) return;
+    if (foto == null || !mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(tr('Mengirim...'))));
     try {
-      final path = await unggah('avatars', foto);
-      await db.from('profil').update({'foto': path}).eq('user_id', db.auth.currentUser!.id);
-      setState(() => profil = {...profil!, 'foto': path});
+      final path = await unggah('avatars', foto)
+          .timeout(const Duration(seconds: 60));
+      // .single() membuat error muncul kalau profil tidak ikut berubah
+      final baru = await db
+          .from('profil')
+          .update({'foto': path})
+          .eq('user_id', db.auth.currentUser!.id)
+          .select()
+          .single();
+      if (!mounted) return;
+      setState(() => profil = baru);
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Foto profil diganti'))));
     } catch (e) {
       if (mounted) pesanError(context, e);
     }
