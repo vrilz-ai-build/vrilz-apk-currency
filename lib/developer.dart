@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'chat.dart' show db;
 import 'main.dart';
 
 /// Nomor milik akun developer. Diisi dari server, jadi tidak bisa dipalsukan
