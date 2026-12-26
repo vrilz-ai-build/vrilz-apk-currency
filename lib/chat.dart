@@ -319,7 +319,8 @@ class _ChatPageState extends State<ChatPage> {
                                         builder: (_) => Room(
                                             saya: aktif!,
                                             dia: n,
-                                            nama: kontak[n] ?? n))),
+                                            nama: kontak[n] ?? n,
+                                            foto: fotoNomor[n]))),
                               )),
                           ]);
                     })),
@@ -639,8 +640,13 @@ class _FotoChatState extends State<FotoChat> {
 
 class Room extends StatefulWidget {
   const Room(
-      {super.key, required this.saya, required this.dia, required this.nama});
+      {super.key,
+      required this.saya,
+      required this.dia,
+      required this.nama,
+      this.foto});
   final String saya, dia, nama;
+  final String? foto;
   @override
   State<Room> createState() => _RoomState();
 }
@@ -727,10 +733,14 @@ class _RoomState extends State<Room> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xFFF7F1F2),
-        appBar: AppBar(title: Text(widget.nama)),
+  Widget build(BuildContext context) => Latar(
+        child: Scaffold(
+        backgroundColor: Colors.transparent,
+        extendBodyBehindAppBar: true,
+        appBar: headerKaca(context,
+            foto: fotoBulat(widget.foto, 18), nama: widget.nama),
         body: SafeArea(
+          top: false,
           child: Column(children: [
             Expanded(
               child: StreamBuilder<List<Map<String, dynamic>>>(
@@ -754,7 +764,8 @@ class _RoomState extends State<Room> {
                     });
                     return ListView.builder(
                         reverse: true,
-                        padding: const EdgeInsets.all(12),
+                        padding: EdgeInsets.fromLTRB(
+                            12, MediaQuery.paddingOf(context).top + 8, 12, 12),
                         itemCount: isi.length,
                         // Pesan lama tidak dibangun ulang saat ada pesan baru.
                         findChildIndexCallback: (key) {
@@ -816,25 +827,15 @@ class _RoomState extends State<Room> {
             if (balasan != null)
               barBalas(balasan!, namaPengirim(balasan!.dari),
                   () => setState(() => balasan = null)),
-            Padding(
-              padding: const EdgeInsets.all(10),
-              child: Row(children: [
-                Expanded(
-                    child: CupertinoTextField(
-                        controller: teks,
-                        focusNode: fokus,
-                        placeholder: tr('Pesan'),
-                        suffix: TombolFoto(kirim: kirimFoto),
-                        padding: const EdgeInsets.all(14),
-                        onSubmitted: (_) => kirim())),
-                IconButton.filled(
-                    onPressed: kirim,
-                    icon: const Icon(CupertinoIcons.arrow_up)),
-              ]),
-            ),
+            inputKaca(
+                teks: teks,
+                fokus: fokus,
+                petunjuk: tr('Pesan'),
+                kamera: TombolFoto(kirim: kirimFoto),
+                kirim: kirim),
           ]),
         ),
-      );
+      ));
 }
 
 class RoomAi extends StatefulWidget {
