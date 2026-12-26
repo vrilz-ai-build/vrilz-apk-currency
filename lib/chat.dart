@@ -397,7 +397,8 @@ class _ChatPageState extends State<ChatPage> {
                 stream: stream,
                 builder: (context, snap) {
                   final terakhir = <String, String>{};
-                  for (final p in snap.data ?? []) {
+                  for (final p in snap.data ?? <Map<String, dynamic>>[]) {
+                    if (tersembunyi(p)) continue;
                     if (p['dari'] == aktif) {
                       terakhir.putIfAbsent(p['ke'], () => p['isi']);
                     } else if (p['ke'] == aktif) {
@@ -932,7 +933,7 @@ class _RoomState extends State<Room> {
                     // Saat koneksi putus sebentar, chat lama tetap tampil.
                     if (snap.hasData) semuaPesan = snap.data!;
                     final isi = [
-                      for (final p in semuaPesan)
+                      for (final p in semuaPesan.where((p) => !tersembunyi(p)))
                         if ((p['dari'] == widget.saya &&
                                 p['ke'] == widget.dia) ||
                             (p['dari'] == widget.dia && p['ke'] == widget.saya))
@@ -998,10 +999,11 @@ class _RoomState extends State<Room> {
                             child: GestureDetector(
                               onLongPress: () => menuPesan(context, p,
                                   pesan: kotak,
+                                  segarkan: () => setState(() {}),
                                   aku: aku,
                                   balas: () => balas(p),
                                   terjemahkan: terjemahkan),
-                              child: kotak,
+                              child: denganReaksi(p, aku, kotak),
                             ),
                           ));
                         });
