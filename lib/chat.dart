@@ -1857,8 +1857,21 @@ class _PengaturanState extends State<Pengaturan> implements Segar {
   }
 
   Future<void> ubahPrivasi(bool v) async {
-    setState(() => profil = {...profil!, 'centang_biru': v});
-    await db.from('profil').update({'centang_biru': v}).eq('user_id', db.auth.currentUser!.id);
+    final lama = profil!;
+    final baru = {...lama, 'centang_biru': v};
+    setState(() => profil = baru);
+    try {
+      await db
+          .from('profil')
+          .update({'centang_biru': v}).eq('user_id', db.auth.currentUser!.id);
+      // Perbarui salinan di HP, supaya tombolnya tidak balik ke posisi lama.
+      _profil = baru;
+      await denganCadangan('profil_saya', () async => [baru]);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => profil = lama);
+      pesanError(context, e);
+    }
   }
 
   @override
@@ -1956,9 +1969,12 @@ class _PengaturanState extends State<Pengaturan> implements Segar {
               children: [
                 CupertinoListTile(
                     title: Text(tr('Tampilkan centang biru')),
-                    trailing: CupertinoSwitch(
-                        value: profil?['centang_biru'] as bool? ?? true,
-                        onChanged: profil == null ? null : ubahPrivasi)),
+                    // Tombol baru ditampilkan setelah nilai aslinya diketahui.
+                    trailing: profil == null
+                        ? const CupertinoActivityIndicator()
+                        : CupertinoSwitch(
+                            value: profil!['centang_biru'] as bool? ?? true,
+                            onChanged: ubahPrivasi)),
                 CupertinoListTile(
                   title: Text(tr('Foto profil')),
                   additionalInfo:
