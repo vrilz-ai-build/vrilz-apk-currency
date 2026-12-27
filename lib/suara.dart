@@ -11,6 +11,7 @@ import 'bahasa.dart';
 import 'chat.dart';
 import 'main.dart';
 import 'privasi.dart';
+import 'lokal.dart';
 
 // Pesan suara. Rekaman disimpan sebagai AAC (m4a) mono 44,1 kHz 96 kbps dengan
 // peredam bising dan gema, lalu diunggah ke bucket privat "chat" seperti foto,
@@ -277,7 +278,6 @@ class PemutarSuara extends StatefulWidget {
 
 class _PemutarSuaraState extends State<PemutarSuara> {
   // Link sementara diingat supaya tidak diminta ulang setiap gelembung dibangun.
-  static final _link = <String, Future<String>>{};
   // Hanya satu pesan suara yang berbunyi dalam satu waktu.
   static _PemutarSuaraState? _aktif;
   // Foto profil pengirim, diingat per akun.
@@ -290,12 +290,9 @@ class _PemutarSuaraState extends State<PemutarSuara> {
       try {
         final khusus = (await fotoKhusus())[uid];
         if (khusus != null) return khusus;
-        final r = await db
-            .from('profil')
-            .select('foto')
-            .eq('user_id', uid)
-            .maybeSingle();
-        return r?['foto'] as String?;
+        final r = await denganCadangan('foto_$uid',
+            () => db.from('profil').select('foto').eq('user_id', uid));
+        return r.firstOrNull?['foto'] as String?;
       } catch (_) {
         _foto.remove(uid);
         return null;
@@ -330,17 +327,10 @@ class _PemutarSuaraState extends State<PemutarSuara> {
   Future<AudioPlayer> _siapkan() async {
     final ada = _pemutar;
     if (ada != null) return ada;
-    final url = await _link.putIfAbsent(widget.path, () async {
-      try {
-        return await db.storage.from('chat').createSignedUrl(widget.path, 86400);
-      } catch (_) {
-        _link.remove(widget.path); // gagal: coba lagi nanti
-        rethrow;
-      }
-    });
+    final berkas = await berkasMedia('chat', widget.path);
     final p = AudioPlayer();
     try {
-      _durasi = (await p.setUrl(url)) ?? _durasi;
+      _durasi = (await p.setFilePath(berkas)) ?? _durasi;
     } catch (_) {
       unawaited(p.dispose());
       rethrow;
