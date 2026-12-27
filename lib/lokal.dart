@@ -60,6 +60,9 @@ Future<void> _simpan(String akun, String jenis, String grup, Baris isi) async {
   await b.commit(noResult: true);
 }
 
+/// Isi chat yang sudah dibaca, supaya dibuka lagi tanpa memuat ulang.
+final _ingatan = <String, Baris>{};
+
 /// Bungkus stream Supabase: tampilkan dulu isi HP, lalu gabung dengan server.
 /// [jenis] 'pesan' atau 'pesan_grup'; [grup] kosong untuk semua chat pribadi.
 Stream<Baris> denganLokal(String jenis, Stream<Baris> server,
@@ -67,13 +70,15 @@ Stream<Baris> denganLokal(String jenis, Stream<Baris> server,
     Stream<Baris>.multi((keluar) {
       final akun = db.auth.currentUser?.id ?? '';
       final kunci = grup == null ? '' : '$grup';
-      var lama = <Map<String, dynamic>>[];
+      final tanda = '$akun|$jenis|$kunci';
+      var lama = _ingatan[tanda] ?? <Map<String, dynamic>>[];
+      if (lama.isNotEmpty) keluar.add(lama);
       var sudahServer = false;
       StreamSubscription<Baris>? sambungan;
 
       Future<void> mulai() async {
         try {
-          lama = await _baca(akun, jenis, kunci);
+          if (lama.isEmpty) lama = await _baca(akun, jenis, kunci);
         } catch (e) {
           debugPrint('Gagal membaca chat lokal: $e');
         }
@@ -93,7 +98,8 @@ Stream<Baris> denganLokal(String jenis, Stream<Baris> server,
             _simpan(akun, jenis, kunci, isi).catchError(
                 (Object e) => debugPrint('Gagal menyimpan chat: $e'));
           }
-          keluar.add(isi.isEmpty ? lama : List.of(lama));
+          _ingatan[tanda] = lama;
+          keluar.add(List.of(lama));
         }, onError: (Object e, StackTrace s) {
           // Offline: kalau sudah ada salinan, biarkan itu yang tampil.
           if (lama.isEmpty) keluar.addError(e, s);
