@@ -24,12 +24,40 @@ Future<void> buatCadangan(BuildContext context) async {
     }
     final data = gzip.encode(utf8.encode(
         jsonEncode({'versi': 1, 'akun': akun, 'pesan': isi})));
+    if (!context.mounted) return;
+    final cara = await showCupertinoModalPopup<String>(
+        context: context,
+        builder: (c) => CupertinoActionSheet(
+              title: const Text('Cadangkan chat'),
+              actions: [
+                CupertinoActionSheetAction(
+                    onPressed: () => Navigator.pop(c, 'download'),
+                    child: const Text('Download')),
+                CupertinoActionSheetAction(
+                    onPressed: () => Navigator.pop(c, 'bagikan'),
+                    child: const Text('Bagikan')),
+              ],
+              cancelButton: CupertinoActionSheetAction(
+                  onPressed: () => Navigator.pop(c),
+                  child: const Text('Batal')),
+            ));
+    if (cara == null) return;
     // Pakai tanggal dan jam, supaya cadangan lama tidak tertimpa.
     final waktu = DateTime.now()
         .toIso8601String()
         .substring(0, 19)
         .replaceAll(RegExp(r'[:T]'), '-');
     final nama = 'VrilzzSert-chat-$waktu.vzbackup';
+    Future<void> bagikan() async {
+      final file = File('${(await getTemporaryDirectory()).path}/$nama');
+      await file.writeAsBytes(data);
+      await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
+    }
+
+    if (cara == 'bagikan') {
+      await bagikan();
+      return;
+    }
     try {
       final folder = Platform.isWindows
           ? (await getDownloadsDirectory())!.path
@@ -40,9 +68,7 @@ Future<void> buatCadangan(BuildContext context) async {
       }
     } on FileSystemException {
       // HP lama tidak mengizinkan tulis langsung: pakai menu bagikan.
-      final file = File('${(await getTemporaryDirectory()).path}/$nama');
-      await file.writeAsBytes(data);
-      await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
+      await bagikan();
     }
   } catch (e) {
     if (context.mounted) pesanError(context, e);
