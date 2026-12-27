@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'bahasa.dart';
+import 'cadangan.dart';
 import 'developer.dart';
 import 'foto.dart';
 import 'balas.dart';
@@ -1901,6 +1902,20 @@ class _PengaturanState extends State<Pengaturan> implements Segar {
                     title: const Text('+ Nomor', style: TextStyle(color: red)),
                     onTap: tambahNomor,
                   ),
+              ]),
+          CupertinoListSection.insetGrouped(
+              backgroundColor: Colors.transparent,
+              decoration: hiasanKaca(20),
+              header: const Text('CADANGAN CHAT'),
+              children: [
+                CupertinoListTile(
+                    title: const Text('Cadangkan chat'),
+                    trailing: const CupertinoListTileChevron(),
+                    onTap: () => buatCadangan(context)),
+                CupertinoListTile(
+                    title: const Text('Pulihkan chat'),
+                    trailing: const CupertinoListTileChevron(),
+                    onTap: () => pulihkanCadangan(context)),
               ]),
           CupertinoListSection.insetGrouped(
               backgroundColor: Colors.transparent,
