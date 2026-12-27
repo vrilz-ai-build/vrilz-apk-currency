@@ -12,6 +12,7 @@ import 'bahasa.dart';
 import 'chat.dart';
 import 'kaca.dart';
 import 'kontak.dart';
+import 'antrean.dart';
 import 'lokal.dart';
 import 'main.dart';
 
@@ -273,10 +274,18 @@ Future<void> pilihStiker(BuildContext context,
     final path = '${db.auth.currentUser!.id}/'
         '${DateTime.now().millisecondsSinceEpoch}.stiker.'
         '${s.path.split('.').last}';
-    await db.storage
-        .from('chat')
-        .copy(s.path, path)
-        .timeout(const Duration(seconds: 15));
+    try {
+      await db.storage
+          .from('chat')
+          .copy(s.path, path)
+          .timeout(const Duration(seconds: 15));
+    } catch (e) {
+      if (!offline(e)) rethrow;
+      // Offline: pakai salinan di HP, diunggah saat internet ada.
+      final isi = await File(await berkasMedia('chat', s.path)).readAsBytes();
+      await unggahChat(
+          path, isi, path.endsWith('.gif') ? 'image/gif' : 'image/png');
+    }
     await kirim(path, s.nama);
   } catch (e) {
     if (context.mounted) pesanError(context, e);
@@ -343,9 +352,7 @@ class _TombolTambahState extends State<TombolTambah> {
         final nama = f.name.replaceAll(RegExp(r'[^A-Za-z0-9._ -]'), '_');
         final path = '${db.auth.currentUser!.id}/'
             '${DateTime.now().millisecondsSinceEpoch}/$nama';
-        await db.storage
-            .from('chat')
-            .uploadBinary(path, await f.readAsBytes())
+        await unggahChat(path, await f.readAsBytes(), null)
             .timeout(const Duration(minutes: 3));
         await widget.kirimFile(path);
       }
