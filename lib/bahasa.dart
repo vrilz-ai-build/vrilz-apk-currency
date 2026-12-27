@@ -128,6 +128,7 @@ const _kata = <String, List<String>>{
   'Diarsipkan': ['Archived', 'Diarkibkan', 'المؤرشفة', 'Archivados', '已归档'],
   'Chat diarsipkan': ['Chat archived', 'Sembang diarkibkan', 'تمت أرشفة الدردشة', 'Chat archivado', '聊天已归档'],
   'Dikeluarkan dari arsip': ['Chat unarchived', 'Dikeluarkan daripada arkib', 'تم إلغاء الأرشفة', 'Chat desarchivado', '已取消归档'],
+  'Tidak ada koneksi internet': ['No internet connection', 'Tiada sambungan internet', 'لا يوجد اتصال بالإنترنت', 'Sin conexión a internet', '没有网络连接'],
   'Simpan kontak': ['Save contact', 'Simpan kenalan', 'حفظ جهة الاتصال', 'Guardar contacto', '保存联系人'],
   'Kamera': ['Camera', 'Kamera', 'الكاميرا', 'Cámara', '相机'],
   'Galeri': ['Gallery', 'Galeri', 'المعرض', 'Galería', '相册'],
