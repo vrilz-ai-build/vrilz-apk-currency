@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -113,9 +116,14 @@ Future<Baris> denganCadangan(
   final kunci = 'cadangan_${db.auth.currentUser?.id}_$nama';
   final c = await SharedPreferences.getInstance();
   try {
-    final r = [
-      for (final b in await ambil()) Map<String, dynamic>.from(b as Map)
-    ];
+    final hasil = await Future(() async => await ambil())
+        .timeout(const Duration(seconds: 10));
+    final r = [for (final b in hasil) Map<String, dynamic>.from(b as Map)];
+    // Sesi kedaluwarsa bisa membalas kosong: jangan timpa salinan yang ada.
+    if (r.isEmpty && (db.auth.currentSession?.isExpired ?? true)) {
+      final simpanan = await bacaCadangan(nama);
+      if (simpanan != null) return simpanan;
+    }
     await c.setString(kunci, jsonEncode(r));
     return r;
   } catch (e) {
@@ -126,4 +134,88 @@ Future<Baris> denganCadangan(
         Map<String, dynamic>.from(b as Map)
     ];
   }
+}
+
+/// Salinan terakhir dari [denganCadangan] tanpa menunggu server.
+Future<Baris?> bacaCadangan(String nama) async {
+  final c = await SharedPreferences.getInstance();
+  final s = c.getString('cadangan_${db.auth.currentUser?.id}_$nama');
+  if (s == null) return null;
+  return [
+    for (final b in jsonDecode(s) as List) Map<String, dynamic>.from(b as Map)
+  ];
+}
+
+final _unduhan = <String, Future<String>>{};
+
+/// Berkas media di HP. Diunduh sekali, sesudahnya bisa dibuka tanpa internet.
+Future<String> berkasMedia(String bucket, String path) {
+  final kunci = '$bucket/$path';
+  return _unduhan.putIfAbsent(kunci, () async {
+    try {
+      final dir = Directory(
+          '${(await getApplicationSupportDirectory()).path}/media');
+      final file = File('${dir.path}/${kunci.replaceAll('/', '_')}');
+      if (await file.exists()) return file.path;
+      await dir.create(recursive: true);
+      final url = bucket == 'chat'
+          ? await db.storage.from(bucket).createSignedUrl(path, 3600)
+          : db.storage.from(bucket).getPublicUrl(path);
+      final klien = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 15);
+      try {
+        final jawab = await (await klien.getUrl(Uri.parse(url))).close();
+        if (jawab.statusCode != 200) {
+          throw HttpException('Gagal mengunduh (${jawab.statusCode})');
+        }
+        // Tulis ke berkas sementara dulu, supaya tidak tersimpan setengah.
+        final sementara = File('${file.path}.part');
+        await jawab.pipe(sementara.openWrite());
+        await sementara.rename(file.path);
+      } finally {
+        klien.close();
+      }
+      return file.path;
+    } catch (_) {
+      _unduhan.remove(kunci); // gagal: coba lagi nanti
+      rethrow;
+    }
+  });
+}
+
+/// Alamat internet atau berkas di HP.
+ImageProvider gambarDari(String s) =>
+    s.startsWith('http') ? NetworkImage(s) : FileImage(File(s)) as ImageProvider;
+
+/// Gambar yang disimpan di HP setelah pertama kali dimuat.
+@immutable
+class GambarSimpan extends ImageProvider<GambarSimpan> {
+  const GambarSimpan(this.bucket, this.path);
+  final String bucket, path;
+
+  @override
+  Future<GambarSimpan> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(
+          GambarSimpan key, ImageDecoderCallback decode) =>
+      MultiFrameImageStreamCompleter(codec: _muat(decode), scale: 1);
+
+  Future<ui.Codec> _muat(ImageDecoderCallback decode) async {
+    try {
+      final isi = await File(await berkasMedia(bucket, path)).readAsBytes();
+      return await decode(await ui.ImmutableBuffer.fromUint8List(isi));
+    } catch (_) {
+      scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(this));
+      rethrow;
+    }
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is GambarSimpan && other.bucket == bucket && other.path == path;
+
+  @override
+  int get hashCode => Object.hash(bucket, path);
 }
