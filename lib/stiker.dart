@@ -12,9 +12,10 @@ import 'bahasa.dart';
 import 'chat.dart';
 import 'kaca.dart';
 import 'kontak.dart';
+import 'lokal.dart';
 import 'main.dart';
 
-typedef Stiker = ({String path, String nama, String url});
+typedef Stiker = ({String path, String nama});
 
 bool adalahStiker(Map<String, dynamic> p) =>
     (p['foto'] as String?)?.contains('.stiker.') ?? false;
@@ -40,17 +41,24 @@ String _namaDari(String file) {
 }
 
 Future<List<Stiker>> daftarStiker() async {
-  final r = await db.storage.from('chat').list(path: _folder);
-  return Future.wait([
-    for (final f in r)
-      if (f.name.endsWith('.png') || f.name.endsWith('.gif'))
-        db.storage.from('chat').createSignedUrl('$_folder/${f.name}', 3600).then(
-            (url) => (
-                  path: '$_folder/${f.name}',
-                  nama: _namaDari(f.name),
-                  url: url
-                ))
-  ]);
+  // Daftar nama disimpan di HP, jadi panel tetap terbuka tanpa internet.
+  final r = await denganCadangan(
+      'stiker',
+      () async => [
+            for (final f
+                in await db.storage.from('chat').list(path: _folder))
+              {'name': f.name}
+          ]);
+  final hasil = [
+    for (final f in r.map((f) => f['name'] as String))
+      if (f.endsWith('.png') || f.endsWith('.gif'))
+        (path: '$_folder/$f', nama: _namaDari(f))
+  ];
+  // Unduh semua gambarnya sekarang, termasuk yang belum kelihatan di layar.
+  for (final x in hasil) {
+    berkasMedia('chat', x.path).then((_) {}, onError: (_) {});
+  }
+  return hasil;
 }
 
 /// Pilih gambar, beri nama, lalu simpan sebagai stiker. True kalau tersimpan.
@@ -219,7 +227,11 @@ class _KisiStikerState extends State<KisiStiker> {
                       child: s == null
                           ? const Icon(CupertinoIcons.add_circled,
                               size: 44, color: red)
-                          : Image.network(s.url, fit: BoxFit.contain)),
+                          : Image(
+                              image: GambarSimpan('chat', s.path),
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) =>
+                                  const Icon(Icons.broken_image_outlined))),
                   const SizedBox(height: 4),
                   Text(s?.nama ?? tr('Buat stiker'),
                       maxLines: 1,
@@ -261,7 +273,10 @@ Future<void> pilihStiker(BuildContext context,
     final path = '${db.auth.currentUser!.id}/'
         '${DateTime.now().millisecondsSinceEpoch}.stiker.'
         '${s.path.split('.').last}';
-    await db.storage.from('chat').copy(s.path, path);
+    await db.storage
+        .from('chat')
+        .copy(s.path, path)
+        .timeout(const Duration(seconds: 15));
     await kirim(path, s.nama);
   } catch (e) {
     if (context.mounted) pesanError(context, e);
