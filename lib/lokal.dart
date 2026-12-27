@@ -280,3 +280,36 @@ Future<void> muatSemua() async {
     debugPrint('Muat otomatis tertunda: $e');
   }
 }
+
+Future<List<Map<String, Object?>>> eksporChat(String akun) async =>
+    (await _lokal()).query('pesan',
+        columns: ['jenis', 'id', 'grup', 'data'],
+        where: 'akun = ?',
+        whereArgs: [akun]);
+
+/// Mengembalikan jumlah pesan yang baru ditambahkan.
+Future<int> imporChat(String akun, List<dynamic> isi) async {
+  final d = await _lokal();
+  Future<int> hitung() async => (await d.rawQuery(
+          'select count(*) as n from pesan where akun = ?', [akun]))
+      .first['n'] as int;
+  final sebelum = await hitung();
+  await d.transaction((t) async {
+    final b = t.batch();
+    for (final p in isi) {
+      final m = p as Map;
+      b.insert(
+          'pesan',
+          {
+            'akun': akun,
+            'jenis': m['jenis'],
+            'id': m['id'],
+            'grup': m['grup'],
+            'data': m['data'],
+          },
+          conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+    await b.commit(noResult: true);
+  });
+  return await hitung() - sebelum;
+}
