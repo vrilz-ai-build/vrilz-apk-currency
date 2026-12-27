@@ -20,6 +20,7 @@ import 'pratinjau.dart';
 import 'privasi.dart';
 import 'kaca.dart';
 import 'kontak.dart';
+import 'antrean.dart';
 import 'lokal.dart';
 import 'main.dart';
 import 'stiker.dart';
@@ -105,14 +106,22 @@ Future<String?> unggah(String bucket, XFile file) async {
   final uid = db.auth.currentUser!.id;
   final (isi, akhiran, tipe, video) = await siapkanFoto(file);
   final path = '$uid/${DateTime.now().millisecondsSinceEpoch}.$akhiran';
-  await db.storage.from(bucket).uploadBinary(path, isi,
-      fileOptions: FileOptions(contentType: tipe, upsert: true));
+  if (bucket == 'chat') {
+    await unggahChat(path, isi, tipe);
+  } else {
+    await db.storage.from(bucket).uploadBinary(path, isi,
+        fileOptions: FileOptions(contentType: tipe, upsert: true));
+  }
   // Video foto live disimpan di sebelah fotonya: nama sama, akhiran .mp4.
   if (video != null) {
-    await db.storage.from(bucket).uploadBinary(
-        path.replaceFirst(RegExp(r'jpg$'), 'mp4'), video,
-        fileOptions:
-            const FileOptions(contentType: 'video/mp4', upsert: true));
+    final mp4 = path.replaceFirst(RegExp(r'jpg$'), 'mp4');
+    if (bucket == 'chat') {
+      await unggahChat(mp4, video, 'video/mp4');
+    } else {
+      await db.storage.from(bucket).uploadBinary(mp4, video,
+          fileOptions:
+              const FileOptions(contentType: 'video/mp4', upsert: true));
+    }
   }
   return path;
 }
@@ -334,6 +343,7 @@ class _ChatPageState extends State<ChatPage> implements Segar {
   @override
   void initState() {
     super.initState();
+    mulaiAntrean();
     muat();
   }
 
@@ -1270,7 +1280,7 @@ class _RoomState extends State<Room> {
     final b = balasan;
     setState(() => balasan = null);
     try {
-      await db.from('pesan').insert(
+      await kirimBaris('pesan',
           {'dari': widget.saya, 'ke': widget.dia, 'isi': isi, ...kolomBalas(b)});
     } catch (e) {
       teks.text = isi;
@@ -1279,14 +1289,14 @@ class _RoomState extends State<Room> {
     }
   }
 
-  Future<void> kirimFoto(String path) => db.from('pesan').insert(
+  Future<void> kirimFoto(String path) => kirimBaris('pesan',
       {'dari': widget.saya, 'ke': widget.dia, 'isi': '📷 Foto', 'foto': path});
 
   Future<void> kirimSuara(String path) async {
     final b = balasan;
     setState(() => balasan = null);
     try {
-      await db.from('pesan').insert({
+      await kirimBaris('pesan', {
         'dari': widget.saya,
         'ke': widget.dia,
         'isi': '🎤 Pesan suara',
@@ -1299,18 +1309,17 @@ class _RoomState extends State<Room> {
     }
   }
 
-  Future<void> kirimFile(String path) => db.from('pesan').insert({
+  Future<void> kirimFile(String path) => kirimBaris('pesan', {
         'dari': widget.saya,
         'ke': widget.dia,
         'isi': '📄 ${path.split('/').last}',
         'file': path
       });
 
-  Future<void> kirimKontak(String isi) => db
-      .from('pesan')
-      .insert({'dari': widget.saya, 'ke': widget.dia, 'isi': isi});
+  Future<void> kirimKontak(String isi) =>
+      kirimBaris('pesan', {'dari': widget.saya, 'ke': widget.dia, 'isi': isi});
 
-  Future<void> kirimStiker(String path, String nama) => db.from('pesan').insert(
+  Future<void> kirimStiker(String path, String nama) => kirimBaris('pesan',
       {'dari': widget.saya, 'ke': widget.dia, 'isi': '💟 $nama', 'foto': path});
 
   Future<void> terjemahkan(String isi) async {
@@ -1463,6 +1472,11 @@ class _RoomState extends State<Room> {
                         });
                   }),
         bottomNavigationBar: bawahChat(context, [
+            AntreanChat(
+                cocok: (t, d) =>
+                    t == 'pesan' &&
+                    d['dari'] == widget.saya &&
+                    d['ke'] == widget.dia),
             if (balasan != null)
               barBalas(balasan!, namaPengirim(balasan!.dari),
                   () => setState(() => balasan = null)),
