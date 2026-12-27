@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show Platform;
+import 'dart:io' show File, Platform;
 import 'dart:typed_data';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -68,7 +68,15 @@ String? urlFoto(String? path, String bucket) =>
 
 void pesanError(BuildContext c, Object e) {
   if (!c.mounted) return;
-  ScaffoldMessenger.of(c).showSnackBar(notifKaca(e is PostgrestException ? e.message : 'Gagal: $e'));
+  final teks = '$e';
+  final offline = teks.contains('SocketException') ||
+      teks.contains('Failed host lookup') ||
+      teks.contains('TimeoutException');
+  ScaffoldMessenger.of(c).showSnackBar(notifKaca(offline
+      ? tr('Tidak ada koneksi internet')
+      : e is PostgrestException
+          ? e.message
+          : 'Gagal: $e'));
 }
 
 /// Jam kirim kecil di bawah pesan, misalnya 19.10.
@@ -88,7 +96,7 @@ Widget fotoBulat(String? path, [double r = 20]) => CircleAvatar(
       // Di-decode kecil saja: foto asli 1440px boros memori untuk bulatan ini.
       foregroundImage: path == null
           ? null
-          : ResizeImage(NetworkImage(urlFoto(path, 'avatars')!),
+          : ResizeImage(GambarSimpan('avatars', path),
               width: (r * 6).round()),
       child: Icon(CupertinoIcons.person_fill, size: r),
     );
@@ -329,33 +337,49 @@ class _ChatPageState extends State<ChatPage> implements Segar {
     muat();
   }
 
+  /// Nomor sudah diketahui; sebelum itu tombol "Daftar" tidak ditampilkan.
+  bool sudahMuat = false;
+
+  Future<void> _terapkan(List<String> n, List<Map<String, dynamic>> k) async {
+    final pilihan =
+        (await SharedPreferences.getInstance()).getString('nomor_aktif');
+    final c = await muatCatatan();
+    if (!mounted) return;
+    setState(() {
+      sudahMuat = true;
+      nomor = n;
+      final baru = n.contains(pilihan) ? pilihan : n.firstOrNull;
+      if (baru != aktif) lihatArsip = false;
+      aktif = baru;
+      // Pin, favorit, dan arsip disimpan terpisah untuk tiap nomor.
+      // Data lama (belum per nomor) ikut nomor pertama.
+      Set<String> ambil(String jenis) => {
+            ...?(c.getStringList('${jenis}_$aktif') ??
+                (aktif == n.firstOrNull ? c.getStringList(jenis) : null))
+          };
+      favorit = ambil('favorit');
+      sematan = ambil('sematan');
+      arsip = ambil('arsip');
+      kontak = {
+        for (final r in k) r['number'] as String: r['nama'] as String
+      };
+    });
+  }
+
   Future<void> muat() async {
     try {
+      // Tampilkan salinan di HP dulu, jangan menunggu server.
+      final nomorLama = await bacaCadangan('nomor');
+      if (nomorLama != null) {
+        await _terapkan([for (final r in nomorLama) r['number'] as String],
+            await bacaCadangan('kontak') ?? []);
+      }
       final n = await nomorSaya();
       final k = await denganCadangan('kontak', () => db.from('kontak').select());
+      await _terapkan(n, k);
       await muatDeveloper();
-      final pilihan = (await SharedPreferences.getInstance()).getString('nomor_aktif');
-      final c = await muatCatatan();
       if (!mounted) return;
-      setState(() {
-        nomor = n;
-        final baru = n.contains(pilihan) ? pilihan : n.firstOrNull;
-        if (baru != aktif) lihatArsip = false;
-        aktif = baru;
-        // Pin, favorit, dan arsip disimpan terpisah untuk tiap nomor.
-        // Data lama (belum per nomor) ikut nomor pertama.
-        Set<String> ambil(String jenis) => {
-              ...?(c.getStringList('${jenis}_$aktif') ??
-                  (aktif == n.firstOrNull ? c.getStringList(jenis) : null))
-            };
-        favorit = ambil('favorit');
-        sematan = ambil('sematan');
-        arsip = ambil('arsip');
-        kontak = {
-          for (final r in k) r['number'] as String: r['nama'] as String
-        };
-      });
-      final f = await fotoNomorTerlihat();
+      final f = await denganCadangan('foto_nomor', fotoNomorTerlihat);
       if (!mounted) return;
       setState(() => fotoNomor = {
             // Dibalik supaya foto khusus (urutan awal) yang menang.
@@ -763,7 +787,7 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                             subtitle: Text(tr('Asisten AI • tanya apa saja')),
                             onTap: tanyaAi,
                           ),
-                        if (aktif == null)
+                        if (sudahMuat && aktif == null)
                           Padding(
                             padding: const EdgeInsets.all(24),
                             child: FilledButton(
@@ -1115,16 +1139,8 @@ class FotoChat extends StatefulWidget {
 }
 
 class _FotoChatState extends State<FotoChat> {
-  // Link foto diingat supaya foto tidak dimuat ulang terus.
-  static final _link = <String, Future<String>>{};
-  late final url = _link.putIfAbsent(widget.path, () async {
-    try {
-      return await db.storage.from('chat').createSignedUrl(widget.path, 86400);
-    } catch (_) {
-      _link.remove(widget.path); // gagal: coba lagi nanti
-      rethrow;
-    }
-  });
+  // Foto disimpan di HP, jadi tetap tampil tanpa internet.
+  late final url = berkasMedia('chat', widget.path);
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -1158,17 +1174,17 @@ class _FotoChatState extends State<FotoChat> {
                                                     RegExp(r'jpg$'), 'mp4'),
                                                 86400))
                                     : InteractiveViewer(
-                                        child: Image.network(snap.data!))),
+                                        child: Image.file(File(snap.data!)))),
                           ))),
               child: Stack(fit: StackFit.expand, children: [
                 ClipRRect(
                     borderRadius: BorderRadius.circular(14),
                     child: widget.path.contains('.stiker.')
-                        ? Image.network(snap.data!,
+                        ? Image.file(File(snap.data!),
                             fit: BoxFit.contain, gaplessPlayback: true)
                         : widget.path.endsWith('.gif')
                         ? GambarDiam(snap.data!)
-                        : Image.network(snap.data!,
+                        : Image.file(File(snap.data!),
                             fit: BoxFit.cover,
                             cacheWidth: 660,
                             gaplessPlayback: true)),
@@ -1788,7 +1804,7 @@ class _PengaturanState extends State<Pengaturan> implements Segar {
                   backgroundColor: const Color(0xFFF3E6E8),
                   backgroundImage: profil?['foto'] == null
                       ? null
-                      : NetworkImage(urlFoto(profil!['foto'], 'avatars')!),
+                      : GambarSimpan('avatars', profil!['foto'] as String),
                   child: profil?['foto'] == null
                       ? Icon(CupertinoIcons.person_fill, size: 40, color: red)
                       : null,
