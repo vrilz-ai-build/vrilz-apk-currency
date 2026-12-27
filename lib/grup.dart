@@ -12,6 +12,7 @@ import 'pratinjau.dart';
 import 'privasi.dart';
 import 'kaca.dart';
 import 'kontak.dart';
+import 'antrean.dart';
 import 'lokal.dart';
 import 'main.dart';
 import 'stiker.dart';
@@ -310,6 +311,10 @@ class _DaftarGrupState extends State<DaftarGrup> {
         }
         setState(() => grup = lama);
       }
+      // Simpan nama anggota sejak daftar grup dibuka, untuk dipakai offline.
+      denganCadangan('profil_grup',
+              () => db.from('profil').select('user_id,nama,foto'))
+          .then((_) {}, onError: (_) {});
       await muatNomorGrup();
       final r = await denganCadangan('grup', () => db.from('grup').select());
       if (mounted) setState(() => grup = r);
@@ -457,15 +462,14 @@ class _RoomGrupState extends State<RoomGrup> {
     }
   }
 
-  Future<void> kirimFoto(String path) => db
-      .from('pesan_grup')
-      .insert({'grup_id': widget.grup['id'], 'isi': '📷 Foto', 'foto': path});
+  Future<void> kirimFoto(String path) =>
+      kirimBaris('pesan_grup', {'grup_id': widget.grup['id'], 'isi': '📷 Foto', 'foto': path});
 
   Future<void> kirimSuara(String path) async {
     final b = balasan;
     setState(() => balasan = null);
     try {
-      await db.from('pesan_grup').insert({
+      await kirimBaris('pesan_grup', {
         'grup_id': widget.grup['id'],
         'isi': '🎤 Pesan suara',
         'audio': path,
@@ -477,24 +481,34 @@ class _RoomGrupState extends State<RoomGrup> {
     }
   }
 
-  Future<void> kirimFile(String path) => db.from('pesan_grup').insert({
+  Future<void> kirimFile(String path) => kirimBaris('pesan_grup', {
         'grup_id': widget.grup['id'],
         'isi': '📄 ${path.split('/').last}',
         'file': path
       });
 
-  Future<void> kirimKontak(String isi) => db
-      .from('pesan_grup')
-      .insert({'grup_id': widget.grup['id'], 'isi': isi});
+  Future<void> kirimKontak(String isi) =>
+      kirimBaris('pesan_grup', {'grup_id': widget.grup['id'], 'isi': isi});
 
-  Future<void> kirimStiker(String path, String nama) =>
-      db.from('pesan_grup').insert(
-          {'grup_id': widget.grup['id'], 'isi': '💟 $nama', 'foto': path});
+  Future<void> kirimStiker(String path, String nama) => kirimBaris(
+      'pesan_grup',
+      {'grup_id': widget.grup['id'], 'isi': '💟 $nama', 'foto': path});
 
   @override
   void initState() {
     super.initState();
     muatNomor();
+    bacaCadangan('profil_grup').then((r) {
+      if (r == null || !mounted) return;
+      setState(() {
+        nama = {
+          for (final p in r) p['user_id'] as String: p['nama'] as String
+        };
+        foto = {
+          for (final p in r) p['user_id'] as String: p['foto'] as String?
+        };
+      });
+    });
     denganCadangan('profil_grup',
             () => db.from('profil').select('user_id,nama,foto'))
         .then((r) async {
@@ -515,6 +529,12 @@ class _RoomGrupState extends State<RoomGrup> {
 
   Future<void> muatNomor() async {
     try {
+      final lama = await bacaCadangan('anggota_${widget.grup['id']}');
+      if (lama != null && mounted) {
+        setState(() => nomor = {
+              for (final n in lama) n['user_id'] as String: n['number'] as String
+            });
+      }
       final r = await denganCadangan(
           'anggota_${widget.grup['id']}',
           () async => await db.rpc('nomor_anggota',
@@ -597,7 +617,7 @@ class _RoomGrupState extends State<RoomGrup> {
     final b = balasan;
     setState(() => balasan = null);
     try {
-      await db.from('pesan_grup').insert(
+      await kirimBaris('pesan_grup',
           {'grup_id': widget.grup['id'], 'isi': isi, ...kolomBalas(b)});
     } catch (e) {
       teks.text = isi;
@@ -681,6 +701,9 @@ class _RoomGrupState extends State<RoomGrup> {
                         });
                   }),
         bottomNavigationBar: bawahChat(context, [
+            AntreanChat(
+                cocok: (t, d) =>
+                    t == 'pesan_grup' && '${d['grup_id']}' == '${widget.grup['id']}'),
             if (balasan != null)
               barBalas(balasan!, namaPengirim(balasan!.dari),
                   () => setState(() => balasan = null)),
