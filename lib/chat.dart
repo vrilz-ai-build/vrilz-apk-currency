@@ -906,17 +906,40 @@ class _StatusPageState extends State<StatusPage> implements Segar {
     super.dispose();
   }
 
+  void _terapkan(
+      List<Map<String, dynamic>> c, List<Map<String, dynamic>> r) {
+    if (!mounted) return;
+    setState(() {
+      cerita = c;
+      namaOrang = {
+        for (final p in r) p['user_id'] as String: p['nama'] as String
+      };
+    });
+    // Unduh gambarnya sekarang, supaya status bisa dilihat tanpa internet.
+    for (final x in c) {
+      final foto = x['foto'];
+      if (foto is String) {
+        berkasMedia('cerita', foto).then((_) {}, onError: (_) {});
+      }
+    }
+  }
+
   Future<void> muat() async {
     try {
-      final c = await db.from('cerita').select().order('dibuat', ascending: true);
-      final r = await db.from('profil').select('user_id,nama');
-      if (!mounted) return;
-      setState(() {
-        cerita = c;
-        namaOrang = {
-          for (final p in r) p['user_id'] as String: p['nama'] as String
-        };
-      });
+      // Tampilkan salinan di HP dulu. Yang sudah lewat 24 jam disembunyikan.
+      final lama = await bacaCadangan('cerita');
+      if (lama != null) {
+        final batas = DateTime.now().subtract(const Duration(hours: 24));
+        _terapkan([
+          for (final x in lama)
+            if (DateTime.tryParse('${x['dibuat']}')?.isAfter(batas) ?? true) x
+        ], await bacaCadangan('profil_nama') ?? []);
+      }
+      final c = await denganCadangan('cerita',
+          () => db.from('cerita').select().order('dibuat', ascending: true));
+      final r = await denganCadangan(
+          'profil_nama', () => db.from('profil').select('user_id,nama'));
+      _terapkan(c, r);
     } catch (e) {
       if (mounted) pesanError(context, e);
     }
@@ -951,7 +974,7 @@ class _StatusPageState extends State<StatusPage> implements Segar {
           decoration: const BoxDecoration(shape: BoxShape.circle, color: red),
           child: CircleAvatar(
               backgroundImage:
-                  NetworkImage(urlFoto(list.last['foto'], 'cerita')!)),
+                  GambarSimpan('cerita', list.last['foto'] as String)),
         ),
         title: Text(nama),
         subtitle: milik ? Text(tr('Ketuk untuk lihat')) : null,
@@ -1068,7 +1091,7 @@ class _LihatCeritaState extends State<LihatCerita> {
             for (final c in widget.list)
               Stack(fit: StackFit.expand, children: [
                 if (c['foto'] != null)
-                  Image.network(urlFoto(c['foto'], 'cerita')!,
+                  Image(image: GambarSimpan('cerita', c['foto'] as String),
                       fit: BoxFit.contain),
                 Positioned(
                     top: 16,
