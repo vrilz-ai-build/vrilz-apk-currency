@@ -1582,7 +1582,10 @@ class _RoomAiState extends State<RoomAi> {
     } catch (e) {
       pesan.insert(0, {
         'aku': false,
-        'teks': 'Gagal: $e',
+        'teks': '$e'.contains('SocketException') ||
+                '$e'.contains('Failed host lookup')
+            ? tr('Tidak ada koneksi internet')
+            : 'Gagal: $e',
         'waktu': DateTime.now().toIso8601String()
       });
     }
