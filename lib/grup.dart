@@ -298,6 +298,18 @@ class _DaftarGrupState extends State<DaftarGrup> {
   // Daftar disimpan supaya tidak diambil ulang setiap mengetik di kolom cari.
   Future<void> muat() async {
     try {
+      // Tampilkan salinan di HP dulu, jangan menunggu server.
+      final lama = await bacaCadangan('grup');
+      final catatan = await bacaCadangan('grup_nomor');
+      if (lama != null && mounted) {
+        if (catatan != null) {
+          nomorGrup = {
+            for (final g in catatan)
+              g['grup_id'] as String: g['number'] as String
+          };
+        }
+        setState(() => grup = lama);
+      }
       await muatNomorGrup();
       final r = await denganCadangan('grup', () => db.from('grup').select());
       if (mounted) setState(() => grup = r);
@@ -483,7 +495,9 @@ class _RoomGrupState extends State<RoomGrup> {
   void initState() {
     super.initState();
     muatNomor();
-    db.from('profil').select('user_id,nama,foto').then((r) async {
+    denganCadangan('profil_grup',
+            () => db.from('profil').select('user_id,nama,foto'))
+        .then((r) async {
       final khusus = await fotoKhusus();
       if (mounted) {
         setState(() {
@@ -501,8 +515,10 @@ class _RoomGrupState extends State<RoomGrup> {
 
   Future<void> muatNomor() async {
     try {
-      final r = await db.rpc('nomor_anggota',
-          params: {'g': '${widget.grup['id']}'}) as List;
+      final r = await denganCadangan(
+          'anggota_${widget.grup['id']}',
+          () async => await db.rpc('nomor_anggota',
+              params: {'g': '${widget.grup['id']}'}) as List);
       if (!mounted) return;
       setState(() => nomor = {
             for (final n in r) n['user_id'] as String: n['number'] as String
