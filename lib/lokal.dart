@@ -88,6 +88,7 @@ Stream<Baris> denganLokal(String jenis, Stream<Baris> server,
         if (lama.isNotEmpty && !sudahServer) keluar.add(lama);
         sambungan = server.listen((isi) {
           sudahServer = true;
+          _unduhOtomatis(isi);
           if (isi.isNotEmpty) {
             final terlama =
                 isi.map((p) => p['id'] as int).reduce((a, b) => a < b ? a : b);
@@ -149,15 +150,29 @@ Future<Baris?> bacaCadangan(String nama) async {
 final _unduhan = <String, Future<String>>{};
 
 /// Berkas media di HP. Diunduh sekali, sesudahnya bisa dibuka tanpa internet.
+Future<File> tempatMedia(String bucket, String path) async => File(
+    '${(await getApplicationSupportDirectory()).path}/media/'
+    '${'$bucket/$path'.replaceAll('/', '_')}');
+
+/// Unduh foto dan suara pesan terbaru otomatis, supaya bisa dibuka offline.
+void _unduhOtomatis(Baris isi) {
+  for (final p in isi.take(40)) {
+    for (final k in const ['audio', 'foto']) {
+      final path = p[k];
+      if (path is String) {
+        berkasMedia('chat', path).then((_) {}, onError: (_) {});
+      }
+    }
+  }
+}
+
 Future<String> berkasMedia(String bucket, String path) {
   final kunci = '$bucket/$path';
   return _unduhan.putIfAbsent(kunci, () async {
     try {
-      final dir = Directory(
-          '${(await getApplicationSupportDirectory()).path}/media');
-      final file = File('${dir.path}/${kunci.replaceAll('/', '_')}');
+      final file = await tempatMedia(bucket, path);
       if (await file.exists()) return file.path;
-      await dir.create(recursive: true);
+      await file.parent.create(recursive: true);
       final url = bucket == 'chat'
           ? await db.storage.from(bucket).createSignedUrl(path, 3600)
           : db.storage.from(bucket).getPublicUrl(path);
