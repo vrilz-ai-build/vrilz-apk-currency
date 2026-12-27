@@ -213,9 +213,12 @@ class _HomeState extends State<Home> implements Segar {
   @override
   void initState() {
     super.initState();
+    profilTersimpan().then((p) {
+      if (mounted && p != null) setState(() => profil ??= p);
+    });
     profilSaya().then((p) {
       if (mounted) setState(() => profil = p);
-    });
+    }, onError: (Object e) => debugPrint('Profil belum termuat: $e'));
     if (Platform.isWindows) return;
     const actions = QuickActions();
     actions.initialize((type) {
