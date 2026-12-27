@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
+import 'link_aman.dart';
 
 final _polaLink =
     RegExp(r'(https?://|www\.)[^\s<>"]+', caseSensitive: false);
@@ -170,7 +171,7 @@ class _PratinjauLinkState extends State<PratinjauLink> {
           final info = snap.data;
           if (info == null) return const SizedBox.shrink();
           return GestureDetector(
-            onTap: () => bukaLink(widget.link),
+            onTap: () => bukaAman(context, widget.link),
             child: Container(
               width: 240,
               margin: const EdgeInsets.symmetric(vertical: 4),
