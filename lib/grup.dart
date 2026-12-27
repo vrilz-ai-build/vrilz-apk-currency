@@ -12,6 +12,7 @@ import 'pratinjau.dart';
 import 'privasi.dart';
 import 'kaca.dart';
 import 'kontak.dart';
+import 'link_aman.dart';
 import 'antrean.dart';
 import 'lokal.dart';
 import 'main.dart';
@@ -125,13 +126,18 @@ Widget isiPesan(Map<String, dynamic> p, bool aku, {Widget? bawah}) {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          PratinjauLink(key: ValueKey(link), link: link, otomatis: aku),
-          GestureDetector(
-              onTap: () => bukaLink(link),
-              child: Text(isi,
-                  style: gaya.copyWith(
-                      decoration: TextDecoration.underline,
-                      decorationColor: gaya.color))),
+          PratinjauLink(
+              key: ValueKey(link),
+              link: link,
+              otomatis: aku && periksaLink(link).risiko != Risiko.bahaya),
+          BadgeLink(link: link),
+          Builder(
+              builder: (context) => GestureDetector(
+                  onTap: () => bukaAman(context, link),
+                  child: Text(isi,
+                      style: gaya.copyWith(
+                          decoration: TextDecoration.underline,
+                          decorationColor: gaya.color)))),
         ]);
   }
   final kode = isi.split(awalanLink).last.split(RegExp(r'\s')).first;
