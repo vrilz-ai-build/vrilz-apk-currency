@@ -272,10 +272,9 @@ class DaftarGrup extends StatefulWidget {
       required this.arsip,
       required this.lihatArsip,
       required this.sematan,
-      required this.disemat,
+      required this.orang,
       required this.tahan});
   final Set<String> sematan;
-  final bool disemat;
   final String cari;
   final bool hanyaBelum, hanyaFavorit;
   final Set<String> favorit, arsip;
@@ -285,6 +284,12 @@ class DaftarGrup extends StatefulWidget {
   @override
   State<DaftarGrup> createState() => _DaftarGrupState();
 }
+
+// Waktu pesan terakhir tiap grup, dilaporkan oleh barisnya sendiri.
+final waktuGrup = ValueNotifier<Map<String, DateTime>>({});
+
+/// Satu chat pribadi yang ikut diurutkan bersama grup.
+typedef BarisOrang = ({String kunci, DateTime waktu, Widget baris});
 
 class _DaftarGrupState extends State<DaftarGrup> {
   List<Map<String, dynamic>> grup = [];
@@ -329,23 +334,58 @@ class _DaftarGrupState extends State<DaftarGrup> {
     }
   }
 
+  /// Pesan yang masih berikon jam juga menaikkan chatnya.
+  DateTime _terbaru(String kunci, DateTime waktu) {
+    var hasil = waktu;
+    for (final x in antrean.value) {
+      final d = x['data'] as Map;
+      final milik = x['tabel'] == 'pesan'
+          ? d['dari'] == widget.aktif && d['ke'] == kunci
+          : 'g_${d['grup_id']}' == kunci;
+      if (!milik) continue;
+      final t = DateTime.fromMicrosecondsSinceEpoch(x['no'] as int);
+      if (t.isAfter(hasil)) hasil = t;
+    }
+    return hasil;
+  }
+
   @override
-  Widget build(BuildContext context) => Column(children: [
-        for (final g in grup)
-          if ((g['nama'] as String).toLowerCase().contains(widget.cari) &&
-              grupDiNomor(g['id'], widget.aktif, widget.utama) &&
-              (!widget.hanyaFavorit || widget.favorit.contains('g_${g['id']}')) &&
-              (widget.cari.isNotEmpty ||
-                  widget.arsip.contains('g_${g['id']}') == widget.lihatArsip) &&
-              widget.sematan.contains('g_${g['id']}') == widget.disemat)
-            BarisGrup(
-                key: ValueKey(g['id']),
-                grup: g,
-                hanyaBelum: widget.hanyaBelum,
-                pin: widget.disemat,
-                favorit: widget.favorit.contains('g_${g['id']}'),
-                tahan: () => widget.tahan('g_${g['id']}')),
-      ]);
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: Listenable.merge([waktuGrup, antrean]),
+      builder: (context, _) {
+        final kosong = DateTime.fromMillisecondsSinceEpoch(0);
+        final semua = <BarisOrang>[
+          ...widget.orang,
+          for (final g in grup)
+            if ((g['nama'] as String).toLowerCase().contains(widget.cari) &&
+                grupDiNomor(g['id'], widget.aktif, widget.utama) &&
+                (!widget.hanyaFavorit ||
+                    widget.favorit.contains('g_${g['id']}')) &&
+                (widget.cari.isNotEmpty ||
+                    widget.arsip.contains('g_${g['id']}') ==
+                        widget.lihatArsip))
+              (
+                kunci: 'g_${g['id']}',
+                waktu: waktuGrup.value['g_${g['id']}'] ?? kosong,
+                baris: BarisGrup(
+                    key: ValueKey('g_${g['id']}'),
+                    grup: g,
+                    hanyaBelum: widget.hanyaBelum,
+                    pin: widget.sematan.contains('g_${g['id']}'),
+                    favorit: widget.favorit.contains('g_${g['id']}'),
+                    tahan: () => widget.tahan('g_${g['id']}')),
+              ),
+        ];
+        // Seperti WA: yang dipin di atas, sisanya menurut pesan terbaru.
+        semua.sort((a, b) {
+          final pa = widget.sematan.contains(a.kunci);
+          final pb = widget.sematan.contains(b.kunci);
+          if (pa != pb) return pa ? -1 : 1;
+          return _terbaru(b.kunci, b.waktu)
+              .compareTo(_terbaru(a.kunci, a.waktu));
+        });
+        return Column(children: [for (final x in semua) x.baris]);
+      });
 }
 
 /// Satu grup di daftar chat, lengkap dengan angka pesan belum dibaca.
@@ -390,6 +430,17 @@ class _BarisGrupState extends State<BarisGrup> {
         .length;
   }
 
+  void _catatWaktu(List<Map<String, dynamic>>? isi) {
+    final p = isi?.where((p) => !tersembunyi(p)).firstOrNull;
+    final t = DateTime.tryParse('${p?['created_at']}');
+    final kunci = 'g_${widget.grup['id']}';
+    if (t == null || waktuGrup.value[kunci] == t) return;
+    // Jangan mengubah daftar di tengah proses menggambar.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      waktuGrup.value = {...waktuGrup.value, kunci: t};
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final g = widget.grup;
@@ -399,6 +450,7 @@ class _BarisGrupState extends State<BarisGrup> {
             valueListenable: sudahBaca,
             builder: (_, __, ___) {
               final n = hitung(snap.data);
+              _catatWaktu(snap.data);
               if (widget.hanyaBelum && n == 0) return const SizedBox.shrink();
               return ListTile(
                 leading: fotoBulat(g['foto'] as String?, 26),
