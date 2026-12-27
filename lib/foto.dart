@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
+import 'lokal.dart';
 
 /// Siapkan file sebelum diunggah. GIF tetap GIF, motion photo dipisah jadi foto
 /// dan video. Mengembalikan isi foto, ekstensi, tipe MIME, dan videonya.
@@ -89,7 +90,7 @@ class _FotoLiveState extends State<FotoLive> {
         onLongPressEnd: (_) => putar(false),
         onLongPressCancel: () => putar(false),
         child: Stack(alignment: Alignment.center, children: [
-          Image.network(widget.foto),
+          Image(image: gambarDari(widget.foto)),
           if (main)
             Positioned.fill(
                 child: Center(
@@ -113,7 +114,7 @@ class GambarDiam extends StatefulWidget {
 class _GambarDiamState extends State<GambarDiam> {
   ImageInfo? bingkai;
   late final ImageStream aliran =
-      NetworkImage(widget.url).resolve(ImageConfiguration.empty);
+      gambarDari(widget.url).resolve(ImageConfiguration.empty);
   late final ImageStreamListener pendengar =
       ImageStreamListener((info, _) {
     aliran.removeListener(pendengar);
