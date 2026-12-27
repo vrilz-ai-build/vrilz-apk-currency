@@ -137,23 +137,34 @@ Future<_Info?> _unduh(String link) async {
 
 /// Kartu gambar, judul, dan deskripsi di bawah pesan yang berisi link.
 class PratinjauLink extends StatefulWidget {
-  const PratinjauLink({super.key, required this.link});
+  const PratinjauLink(
+      {super.key, required this.link, required this.otomatis});
   final String link;
+
+  /// Link kiriman orang lain tidak dibuka otomatis, supaya pengirimnya
+  /// tidak bisa melacak alamat IP penerima.
+  final bool otomatis;
   @override
   State<PratinjauLink> createState() => _PratinjauLinkState();
 }
 
 class _PratinjauLinkState extends State<PratinjauLink> {
-  late Future<_Info?> data = _ambil(widget.link);
+  late Future<_Info?>? data = widget.otomatis ? _ambil(widget.link) : null;
 
   @override
   void didUpdateWidget(PratinjauLink lama) {
     super.didUpdateWidget(lama);
-    if (lama.link != widget.link) data = _ambil(widget.link);
+    if (lama.link != widget.link) {
+      data = widget.otomatis ? _ambil(widget.link) : null;
+    }
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<_Info?>(
+  Widget build(BuildContext context) => data == null
+      ? TextButton(
+          onPressed: () => setState(() => data = _ambil(widget.link)),
+          child: const Text('Tampilkan pratinjau'))
+      : FutureBuilder<_Info?>(
         future: data,
         builder: (_, snap) {
           final info = snap.data;
