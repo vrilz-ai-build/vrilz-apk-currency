@@ -721,13 +721,19 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                 stream: stream,
                 builder: (context, snap) {
                   final terakhir = <String, String>{};
+                  final waktu = <String, DateTime>{};
                   for (final p in snap.data ?? <Map<String, dynamic>>[]) {
                     if (tersembunyi(p)) continue;
-                    if (p['dari'] == aktif) {
-                      terakhir.putIfAbsent(p['ke'], () => p['isi']);
-                    } else if (p['ke'] == aktif) {
-                      terakhir.putIfAbsent(p['dari'], () => p['isi']);
-                    }
+                    final lawan = p['dari'] == aktif
+                        ? p['ke'] as String
+                        : p['ke'] == aktif
+                            ? p['dari'] as String
+                            : null;
+                    if (lawan == null) continue;
+                    // Stream urut dari yang terbaru, jadi ambil yang pertama.
+                    terakhir.putIfAbsent(lawan, () => p['isi']);
+                    final t = DateTime.tryParse('${p['waktu']}');
+                    if (t != null) waktu.putIfAbsent(lawan, () => t);
                   }
                   final belum = snap.hasData && aktif != null
                       ? hitungBelum(
@@ -749,10 +755,6 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                               kata.isNotEmpty ||
                               !chatDihapus(kunciPribadi(aktif!, n)))
                             n
-                  ];
-                  final urut = [
-                    ...tampil.where(sematan.contains),
-                    ...tampil.where((n) => !sematan.contains(n)),
                   ];
                   return ListView(
                       padding: const EdgeInsets.only(bottom: 110),
@@ -821,23 +823,26 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                                 onPressed: daftar,
                                 child: Text(tr('Daftar, dapatkan nomor'))),
                           ),
-                        for (final disemat in const [true, false]) ...[
-                          if (aktif != null)
-                            DaftarGrup(
-                                cari: kata,
-                                hanyaBelum: saring == 1,
-                                hanyaFavorit: saring == 2,
-                                aktif: aktif,
-                                utama: nomor.firstOrNull,
-                                favorit: favorit,
-                                arsip: arsip,
-                                lihatArsip: lihatArsip,
-                                sematan: sematan,
-                                disemat: disemat,
-                                tahan: menuTahan),
-                          for (final n in urut.where(
-                              (n) => sematan.contains(n) == disemat))
-                          ListTile(
+                        if (aktif != null)
+                          DaftarGrup(
+                              cari: kata,
+                              hanyaBelum: saring == 1,
+                              hanyaFavorit: saring == 2,
+                              aktif: aktif,
+                              utama: nomor.firstOrNull,
+                              favorit: favorit,
+                              arsip: arsip,
+                              lihatArsip: lihatArsip,
+                              sematan: sematan,
+                              tahan: menuTahan,
+                              orang: [
+                                for (final n in tampil)
+                                  (
+                                    kunci: n,
+                                    waktu: waktu[n] ??
+                                        DateTime.fromMillisecondsSinceEpoch(0),
+                                    baris: ListTile(
+                            key: ValueKey(n),
                             leading: fotoBulat(fotoNomor[n], 26),
                             title: Row(children: [
                               Flexible(
@@ -859,7 +864,7 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                                 maxLines: 1, overflow: TextOverflow.ellipsis),
                             trailing:
                                 Row(mainAxisSize: MainAxisSize.min, children: [
-                              ...tandaChat(disemat, favorit.contains(n)),
+                              ...tandaChat(sematan.contains(n), favorit.contains(n)),
                               if (belum[n] != null) angkaBelum(belum[n]!),
                               if (!kontak.containsKey(n))
                                 TextButton(
@@ -875,8 +880,9 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                                         dia: n,
                                         nama: kontak[n] ?? n,
                                         foto: fotoNomor[n]))),
-                          ),
-                        ],
+                          )
+                                  )
+                              ]),
                         if (saring == 2 && favorit.isEmpty)
                           Padding(
                             padding: const EdgeInsets.all(32),
