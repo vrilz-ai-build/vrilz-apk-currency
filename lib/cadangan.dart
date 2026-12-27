@@ -24,18 +24,25 @@ Future<void> buatCadangan(BuildContext context) async {
     }
     final data = gzip.encode(utf8.encode(
         jsonEncode({'versi': 1, 'akun': akun, 'pesan': isi})));
-    final nama =
-        'VrilzzSert-chat-${DateTime.now().toIso8601String().substring(0, 10)}.vzbackup';
-    if (Platform.isWindows) {
-      final tujuan = await getSaveLocation(suggestedName: nama);
-      if (tujuan == null) return;
-      await File(tujuan.path).writeAsBytes(data);
-      if (context.mounted) _notif(context, 'Cadangan tersimpan');
-    } else {
+    // Pakai tanggal dan jam, supaya cadangan lama tidak tertimpa.
+    final waktu = DateTime.now()
+        .toIso8601String()
+        .substring(0, 19)
+        .replaceAll(RegExp(r'[:T]'), '-');
+    final nama = 'VrilzzSert-chat-$waktu.vzbackup';
+    try {
+      final folder = Platform.isWindows
+          ? (await getDownloadsDirectory())!.path
+          : '/storage/emulated/0/Download';
+      await File('$folder/$nama').writeAsBytes(data, flush: true);
+      if (context.mounted) {
+        _notif(context, 'Tersimpan di folder Download: $nama');
+      }
+    } on FileSystemException {
+      // HP lama tidak mengizinkan tulis langsung: pakai menu bagikan.
       final file = File('${(await getTemporaryDirectory()).path}/$nama');
       await file.writeAsBytes(data);
-      await SharePlus.instance
-          .share(ShareParams(files: [XFile(file.path)]));
+      await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
     }
   } catch (e) {
     if (context.mounted) pesanError(context, e);
