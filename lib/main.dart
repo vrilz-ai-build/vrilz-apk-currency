@@ -10,6 +10,7 @@ import 'bahasa.dart';
 import 'chat.dart';
 import 'kaca.dart';
 import 'hd.dart';
+import 'lokal.dart';
 
 const red = Color(0xFFC8102E);
 const redDark = Color(0xFF7A0A1C);
@@ -207,7 +208,7 @@ class _HomeState extends State<Home> implements Segar {
   Map<String, dynamic>? profil;
   String get nama => profil?['nama'] as String? ?? tr('Pengguna');
   String get email => user?.email ?? '';
-  String? get foto => profil?['foto'] == null ? null : urlFoto(profil!['foto'], 'avatars');
+  String? get foto => profil?['foto'] as String?;
 
   @override
   void initState() {
@@ -232,7 +233,8 @@ class _HomeState extends State<Home> implements Segar {
   Widget avatar(double r) => CircleAvatar(
         radius: r,
         backgroundColor: Colors.white,
-        foregroundImage: foto == null ? null : NetworkImage(foto!),
+        foregroundImage:
+            foto == null ? null : GambarSimpan('avatars', foto!),
         child: Icon(Icons.person_rounded, color: red, size: r),
       );
 
