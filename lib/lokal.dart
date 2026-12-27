@@ -33,38 +33,31 @@ Future<Baris> _baca(String akun, String jenis, String grup) async {
       where: 'akun = ? and jenis = ? and grup = ?',
       whereArgs: [akun, jenis, grup],
       orderBy: 'id desc',
-      limit: 5000);
+      limit: 20000);
   return [
     for (final b in r)
       Map<String, dynamic>.from(jsonDecode(b['data'] as String) as Map)
   ];
 }
 
-/// Simpan data server. Yang lebih lama dari jendela server tidak disentuh.
+/// Simpan data server. Pesan yang sudah dihapus server tetap ada di HP.
 Future<void> _simpan(String akun, String jenis, String grup, Baris isi) async {
   if (isi.isEmpty) return;
-  final ids = [for (final p in isi) p['id'] as int];
-  final terlama = ids.reduce((a, b) => a < b ? a : b);
   final d = await _lokal();
-  await d.transaction((t) async {
-    await t.delete('pesan',
-        where: 'akun = ? and jenis = ? and grup = ? and id >= ?',
-        whereArgs: [akun, jenis, grup, terlama]);
-    final b = t.batch();
-    for (final p in isi) {
-      b.insert(
-          'pesan',
-          {
-            'akun': akun,
-            'jenis': jenis,
-            'id': p['id'],
-            'grup': grup,
-            'data': jsonEncode(p),
-          },
-          conflictAlgorithm: ConflictAlgorithm.replace);
-    }
-    await b.commit(noResult: true);
-  });
+  final b = d.batch();
+  for (final p in isi) {
+    b.insert(
+        'pesan',
+        {
+          'akun': akun,
+          'jenis': jenis,
+          'id': p['id'],
+          'grup': grup,
+          'data': jsonEncode(p),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+  await b.commit(noResult: true);
 }
 
 /// Bungkus stream Supabase: tampilkan dulu isi HP, lalu gabung dengan server.
@@ -90,12 +83,13 @@ Stream<Baris> denganLokal(String jenis, Stream<Baris> server,
           sudahServer = true;
           _unduhOtomatis(isi);
           if (isi.isNotEmpty) {
-            final terlama =
-                isi.map((p) => p['id'] as int).reduce((a, b) => a < b ? a : b);
-            lama = [
-              ...isi,
-              ...lama.where((p) => (p['id'] as int) < terlama),
-            ];
+            // Gabung per id: data server menang, sisanya tetap dari HP.
+            final semua = <int, Map<String, dynamic>>{
+              for (final p in lama) p['id'] as int: p,
+              for (final p in isi) p['id'] as int: p,
+            };
+            lama = semua.values.toList()
+              ..sort((a, b) => (b['id'] as int).compareTo(a['id'] as int));
             _simpan(akun, jenis, kunci, isi).catchError(
                 (Object e) => debugPrint('Gagal menyimpan chat: $e'));
           }
