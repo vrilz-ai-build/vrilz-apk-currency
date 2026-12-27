@@ -156,7 +156,7 @@ Future<File> tempatMedia(String bucket, String path) async => File(
 
 /// Unduh foto dan suara pesan terbaru otomatis, supaya bisa dibuka offline.
 void _unduhOtomatis(Baris isi) {
-  for (final p in isi.take(40)) {
+  for (final p in isi.take(200)) {
     for (final k in const ['audio', 'foto']) {
       final path = p[k];
       if (path is String) {
@@ -233,4 +233,50 @@ class GambarSimpan extends ImageProvider<GambarSimpan> {
 
   @override
   int get hashCode => Object.hash(bucket, path);
+}
+
+DateTime? _terakhirSemua;
+
+/// Ambil semua grup, anggota, pesan, dan medianya sejak aplikasi dibuka,
+/// supaya bisa dilihat offline walaupun grupnya belum pernah diketuk.
+Future<void> muatSemua() async {
+  final lalu = _terakhirSemua;
+  if (lalu != null && DateTime.now().difference(lalu).inMinutes < 2) return;
+  _terakhirSemua = DateTime.now();
+  try {
+    final akun = db.auth.currentUser?.id ?? '';
+    final grup = await denganCadangan('grup', () => db.from('grup').select());
+    final profil = await denganCadangan(
+        'profil_grup', () => db.from('profil').select('user_id,nama,foto'));
+    final foto = {
+      for (final p in profil) p['user_id'] as String: p['foto'] as String?
+    };
+    for (final g in grup) {
+      final id = g['id'] as Object;
+      final anggota = await denganCadangan(
+          'anggota_$id',
+          () async => await db.rpc('nomor_anggota', params: {'g': '$id'})
+              as List);
+      for (final a in anggota) {
+        final uid = a['user_id'] as String;
+        await denganCadangan('foto_$uid',
+            () => db.from('profil').select('foto').eq('user_id', uid));
+        final f = foto[uid];
+        if (f != null) {
+          berkasMedia('avatars', f).then((_) {}, onError: (_) {});
+        }
+      }
+      final isi = await db
+          .from('pesan_grup')
+          .select()
+          .eq('grup_id', id)
+          .order('id', ascending: false)
+          .limit(200);
+      await _simpan(akun, 'pesan_grup', '$id', isi);
+      _unduhOtomatis(isi);
+    }
+  } catch (e) {
+    _terakhirSemua = null; // gagal (misalnya offline): coba lagi nanti
+    debugPrint('Muat otomatis tertunda: $e');
+  }
 }
