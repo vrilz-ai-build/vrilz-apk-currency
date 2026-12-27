@@ -11,6 +11,7 @@ import 'bahasa.dart';
 import 'chat.dart';
 import 'main.dart';
 import 'privasi.dart';
+import 'antrean.dart';
 import 'lokal.dart';
 
 // Pesan suara. Rekaman disimpan sebagai AAC (m4a) mono 44,1 kHz 96 kbps dengan
@@ -106,8 +107,7 @@ Future<String> unggahSuara(String berkas, Duration lama) async {
   final akhiran = _akhiran(berkas);
   final path = '$uid/${DateTime.now().millisecondsSinceEpoch}'
       '_${lama.inMilliseconds}_${_sandiGelombang(gelombangRekam.value)}.$akhiran';
-  await db.storage.from('chat').upload(path, File(berkas),
-      fileOptions: FileOptions(contentType: _tipe(akhiran), upsert: true));
+  await unggahChat(path, await File(berkas).readAsBytes(), _tipe(akhiran));
   try {
     await File(berkas).delete();
   } catch (_) {}
@@ -310,6 +310,8 @@ class _PemutarSuaraState extends State<PemutarSuara> {
   @override
   void initState() {
     super.initState();
+    // Unduh begitu pesannya tampil, supaya bisa diputar tanpa internet.
+    berkasMedia('chat', widget.path).then((_) {}, onError: (_) {});
     final m = _polaInfo.firstMatch(widget.path);
     if (m != null) {
       _durasi = Duration(milliseconds: int.parse(m[1]!));
