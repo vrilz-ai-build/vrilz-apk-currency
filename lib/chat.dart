@@ -43,7 +43,22 @@ Future<List<String>> nomorSaya() async => [
         r['number'] as String
     ];
 
-Future<Map<String, dynamic>> profilSaya() async {
+Map<String, dynamic>? _profil;
+
+/// Profil terakhir yang tersimpan, tanpa menunggu server.
+Future<Map<String, dynamic>?> profilTersimpan() async {
+  if (_profil?['user_id'] == db.auth.currentUser?.id && _profil != null) {
+    return _profil;
+  }
+  return _profil = (await bacaCadangan('profil_saya'))?.firstOrNull;
+}
+
+/// Profil dari server; kalau offline atau gagal, pakai salinan di HP.
+Future<Map<String, dynamic>> profilSaya() async => _profil =
+    (await denganCadangan('profil_saya', () async => [await _profilServer()]))
+        .first;
+
+Future<Map<String, dynamic>> _profilServer() async {
   final uid = db.auth.currentUser!.id;
   final ada = await db.from('profil').select().eq('user_id', uid).maybeSingle();
   if (ada != null) {
@@ -380,7 +395,7 @@ class _ChatPageState extends State<ChatPage> implements Segar {
   Future<void> muat() async {
     try {
       // Tampilkan salinan di HP dulu, jangan menunggu server.
-      final nomorLama = await bacaCadangan('nomor');
+      final nomorLama = sudahMuat ? null : await bacaCadangan('nomor');
       if (nomorLama != null) {
         await _terapkan([for (final r in nomorLama) r['number'] as String],
             await bacaCadangan('kontak') ?? []);
@@ -929,7 +944,7 @@ class _StatusPageState extends State<StatusPage> implements Segar {
   Future<void> muat() async {
     try {
       // Tampilkan salinan di HP dulu. Yang sudah lewat 24 jam disembunyikan.
-      final lama = await bacaCadangan('cerita');
+      final lama = cerita.isEmpty ? await bacaCadangan('cerita') : null;
       if (lama != null) {
         final batas = DateTime.now().subtract(const Duration(hours: 24));
         _terapkan([
@@ -1749,6 +1764,18 @@ class _PengaturanState extends State<Pengaturan> implements Segar {
 
   Future<void> muatNomor() async {
     try {
+      // Pertama kali: tampilkan nomor yang tersimpan di HP dulu.
+      final lama = nomor.isEmpty ? await bacaCadangan('nomor') : null;
+      if (lama != null) {
+        final pilihan =
+            (await SharedPreferences.getInstance()).getString('nomor_aktif');
+        final daftar = [for (final r in lama) r['number'] as String];
+        if (!mounted) return;
+        setState(() {
+          nomor = daftar;
+          aktif = daftar.contains(pilihan) ? pilihan : daftar.firstOrNull;
+        });
+      }
       final n = await nomorSaya();
       final p = (await SharedPreferences.getInstance()).getString('nomor_aktif');
       if (!mounted) return;
@@ -1779,8 +1806,13 @@ class _PengaturanState extends State<Pengaturan> implements Segar {
   @override
   void initState() {
     super.initState();
+    profilTersimpan().then((p) {
+      if (mounted && p != null) setState(() => profil ??= p);
+    });
     muatNomor();
-    profilSaya().then((p) => setState(() => profil = p));
+    profilSaya().then((p) {
+      if (mounted) setState(() => profil = p);
+    }, onError: (Object e) => debugPrint('Profil belum termuat: $e'));
   }
 
   Future<void> gantiFoto() async {
