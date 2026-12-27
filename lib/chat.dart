@@ -389,6 +389,7 @@ class _ChatPageState extends State<ChatPage> implements Segar {
       await _terapkan(n, k);
       await muatDeveloper();
       if (!mounted) return;
+      unawaited(muatSemua());
       final f = await denganCadangan('foto_nomor', fotoNomorTerlihat);
       if (!mounted) return;
       setState(() => fotoNomor = {
