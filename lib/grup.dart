@@ -125,7 +125,7 @@ Widget isiPesan(Map<String, dynamic> p, bool aku, {Widget? bawah}) {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          PratinjauLink(key: ValueKey(link), link: link),
+          PratinjauLink(key: ValueKey(link), link: link, otomatis: aku),
           GestureDetector(
               onTap: () => bukaLink(link),
               child: Text(isi,
