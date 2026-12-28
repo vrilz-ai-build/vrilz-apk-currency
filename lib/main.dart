@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'teks.dart';
 import 'package:flutter/material.dart' hide Text;
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:quick_actions/quick_actions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -126,6 +127,22 @@ Future<void> loginWindows() async {
   }
 }
 
+// ID klien "Web" dari Google Cloud, diisi dari GitHub Secrets saat build.
+const googleWebClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
+Future<void>? _siapGoogle;
+
+/// Pilih akun Google langsung di dalam aplikasi, tanpa browser.
+Future<void> loginAndroid() async {
+  final google = GoogleSignIn.instance;
+  await (_siapGoogle ??=
+      google.initialize(serverClientId: googleWebClientId));
+  final akun = await google.authenticate();
+  final token = akun.authentication.idToken;
+  if (token == null) throw 'Token Google kosong';
+  await Supabase.instance.client.auth
+      .signInWithIdToken(provider: OAuthProvider.google, idToken: token);
+}
+
 class Login extends StatelessWidget {
   const Login({super.key});
 
@@ -133,6 +150,8 @@ class Login extends StatelessWidget {
     try {
       if (Platform.isWindows) {
         await loginWindows();
+      } else if (Platform.isAndroid && googleWebClientId.isNotEmpty) {
+        await loginAndroid();
       } else {
         // Halaman Google dibuka menempel di dalam aplikasi (Custom Tab),
         // bukan pindah ke aplikasi Chrome.
@@ -144,6 +163,12 @@ class Login extends StatelessWidget {
             mode: LaunchMode.inAppBrowserView);
       }
     } catch (e) {
+      // Pengguna menutup pilihan akun: bukan error.
+      if (e is GoogleSignInException &&
+          e.code == GoogleSignInExceptionCode.canceled) {
+        debugPrint('Login dibatalkan: $e');
+        return;
+      }
       if (context.mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(notifKaca(tr('Login gagal, coba lagi.')));
