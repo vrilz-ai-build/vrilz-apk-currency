@@ -1,5 +1,6 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'teks.dart';
+import 'package:flutter/cupertino.dart' hide Text;
+import 'package:flutter/material.dart' hide Text;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bahasa.dart';
 import 'chat.dart';
@@ -41,8 +42,8 @@ Future<String?> pilihKontak(BuildContext context) async {
                     ListTile(
                       leading: const Icon(CupertinoIcons.person_crop_circle,
                           size: 36, color: red),
-                      title: Text(r['nama'] as String),
-                      subtitle: Text(r['number'] as String),
+                      title: TeksAsli(r['nama'] as String),
+                      subtitle: TeksAsli(r['number'] as String),
                       onTap: () => Navigator.pop(
                           c, '👤 Kontak: ${r['nama']} • ${r['number']}'),
                     ),
@@ -109,7 +110,7 @@ class KartuKontak extends StatelessWidget {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                    Text(kontak.nama,
+                    TeksAsli(kontak.nama,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
