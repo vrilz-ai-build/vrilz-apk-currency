@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/cupertino.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'semua_teks.dart';
 
 const _lain =
     '日本語,한국어,Basa Jawa,Basa Sunda,हिन्दी,ไทย,Tiếng Việt,Filipino,Français,Deutsch,Português,Русский,Türkçe,Italiano,Nederlands,Polski,Українська,Română,Ελληνικά,Čeština,Magyar,Svenska,Norsk,Dansk,Suomi,Български,Српски,Hrvatski,Slovenčina,Slovenščina,Lietuvių,Latviešu,Eesti,Shqip,Македонски,Bosanski,Íslenska,Gaeilge,Cymraeg,Català,Euskara,Galego,Malti,Беларуская,עברית,فارسی,اردو,پښتو,سنڌي,کوردی,ئۇيغۇرچە,বাংলা,ਪੰਜਾਬੀ,ગુજરાતી,मराठी,தமிழ்,తెలుగు,ಕನ್ನಡ,മലയാളം,ଓଡ଼ିଆ,অসমীয়া,नेपाली,සිංහල,မြန်မာ,ខ្មែរ,ລາວ,Монгол,Қазақ,Oʻzbek,Кыргыз,Тоҷикӣ,Türkmen,Azərbaycan,ქართული,Հայերեն,አማርኛ,ትግርኛ,Soomaali,Kiswahili,Hausa,Yorùbá,Igbo,isiZulu,isiXhosa,Afrikaans,Malagasy,Kinyarwanda,Māori,Samoa,Hawaiʻi,Haitian Creole,Esperanto,Latina,Basa Bali,Bahasa Minang,Bahasa Banjar,Basa Bugis,Basa Aceh,Madhura';
@@ -21,51 +22,102 @@ final daftarBahasa = <String, String>{
 };
 final bahasa = ValueNotifier('id');
 
+const _tetap = ['en', 'ms', 'ar', 'es', 'zh'];
+final _isian = RegExp(r'\{\d+\}');
+List<(RegExp, String)>? _pola;
+
 Future<void> muatBahasa() async {
   final p = await SharedPreferences.getInstance();
   final kode = p.getString('bahasa') ?? 'id';
-  _ai = Map<String, String>.from(jsonDecode(p.getString('kata_$kode') ?? '{}'));
   bahasa.value = daftarBahasa.containsKey(kode) ? kode : 'id';
+  _ai = Map<String, String>.from(jsonDecode(p.getString('kata_$kode') ?? '{}'));
+}
+
+/// Teks tetap: tabel bawaan dulu, lalu hasil terjemahan AI yang tersimpan.
+String? _cari(String s) {
+  final i = _tetap.indexOf(bahasa.value);
+  return (i >= 0 ? _kata[s]?[i] : null) ?? _ai[s];
 }
 
 String tr(String s) {
   if (bahasa.value == 'id') return s;
-  final i = const ['en', 'ms', 'ar', 'es', 'zh'].indexOf(bahasa.value);
-  return (i >= 0 ? (_kata[s]?[i]) : _ai[s]) ?? s;
+  final ada = _cari(s);
+  if (ada != null) return ada;
+  // Teks yang ada bagian berubah-ubahnya, misalnya "Halo, {0}".
+  _pola ??= [
+    for (final k in semuaTeks)
+      if (k.contains(_isian) && k.replaceAll(_isian, '').trim().length >= 3)
+        (
+          RegExp('^${k.split(_isian).map(RegExp.escape).join('(.*?)')}\$',
+              dotAll: true),
+          k
+        )
+  ];
+  for (final (pola, kunci) in _pola!) {
+    final cocok = pola.firstMatch(s);
+    final hasil = cocok == null ? null : _cari(kunci);
+    if (hasil == null) continue;
+    var n = 0;
+    final isi = <String, String>{
+      for (final m in _isian.allMatches(kunci))
+        m[0]!: cocok!.group(++n)!
+    };
+    return hasil.replaceAllMapped(
+        _isian, (m) => _cari(isi[m[0]] ?? '') ?? isi[m[0]] ?? m[0]!);
+  }
+  return s;
+}
+
+/// Menerjemahkan semua teks yang belum ada, dicicil supaya tidak terlalu besar.
+/// Tiap cicilan langsung disimpan, jadi kalau putus tinggal dilanjutkan.
+Future<void> lengkapiBahasa(String kode) async {
+  if (kode == 'id') return;
+  final p = await SharedPreferences.getInstance();
+  final simpan =
+      Map<String, String>.from(jsonDecode(p.getString('kata_$kode') ?? '{}'));
+  final i = _tetap.indexOf(kode);
+  final kurang = {...semuaTeks, ..._kata.keys}
+      .where((k) => !simpan.containsKey(k) && !(i >= 0 && _kata.containsKey(k)))
+      .toList();
+  for (var a = 0; a < kurang.length; a += 40) {
+    final asal = kurang.sublist(a, a + 40 > kurang.length ? kurang.length : a + 40);
+    final res = await Supabase.instance.client.functions.invoke('obrolan',
+        body: {'action': 'ui', 'lang': daftarBahasa[kode], 'text': jsonEncode(asal)});
+    final teks = res.data['hasil'] as String;
+    final hasil = jsonDecode(
+        teks.substring(teks.indexOf('['), teks.lastIndexOf(']') + 1)) as List;
+    if (hasil.length != asal.length) throw 'tidak lengkap';
+    for (var j = 0; j < asal.length; j++) {
+      final h = '${hasil[j]}';
+      // {0} dan kawan-kawan tidak boleh hilang.
+      final utuh = _isian.allMatches(asal[j]).every((m) => h.contains(m[0]!));
+      simpan[asal[j]] = utuh ? h : asal[j];
+    }
+    await p.setString('kata_$kode', jsonEncode(simpan));
+    if (bahasa.value == kode) _ai = Map.of(simpan);
+  }
 }
 
 Future<void> _ganti(BuildContext context, String kode) async {
   final p = await SharedPreferences.getInstance();
-  final perluAi = !const ['id', 'en', 'ms', 'ar', 'es', 'zh'].contains(kode);
-  // ambil ulang kalau ada kata baru yang belum diterjemahkan
-  final tersimpan = jsonDecode(p.getString('kata_$kode') ?? '{}') as Map;
-  if (perluAi && tersimpan.length != _kata.length) {
+  if (!context.mounted) return;
+  final nav = Navigator.of(context, rootNavigator: true);
+  showCupertinoDialog(
+      context: context,
+      builder: (_) =>
+          const CupertinoAlertDialog(content: CupertinoActivityIndicator()));
+  try {
+    await lengkapiBahasa(kode);
+    nav.pop();
+  } catch (e) {
+    nav.pop();
     if (!context.mounted) return;
     showCupertinoDialog(
         context: context,
-        builder: (_) => const CupertinoAlertDialog(
-            content: CupertinoActivityIndicator()));
-    try {
-      final asal = _kata.keys.toList();
-      final res = await Supabase.instance.client.functions.invoke('obrolan',
-          body: {'action': 'ui', 'lang': kode, 'text': jsonEncode(asal)});
-      final teks = res.data['hasil'] as String;
-      final hasil = jsonDecode(teks.substring(
-          teks.indexOf('['), teks.lastIndexOf(']') + 1)) as List;
-      if (hasil.length != asal.length) throw 'tidak lengkap';
-      await p.setString('kata_$kode',
-          jsonEncode(Map.fromIterables(asal, hasil.cast<String>())));
-      if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
-    } catch (e) {
-      if (!context.mounted) return;
-      Navigator.of(context, rootNavigator: true).pop();
-      showCupertinoDialog(
-          context: context,
-          barrierDismissible: true,
-          builder: (_) => CupertinoAlertDialog(
-              content: Text('Gagal menerjemahkan, coba lagi. $e')));
-      return;
-    }
+        barrierDismissible: true,
+        builder: (_) => CupertinoAlertDialog(
+            content: Text('Gagal menerjemahkan, coba lagi. $e')));
+    return;
   }
   _ai = Map<String, String>.from(jsonDecode(p.getString('kata_$kode') ?? '{}'));
   await p.setString('bahasa', kode);
