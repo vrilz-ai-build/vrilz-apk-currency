@@ -253,4 +253,9 @@ const semuaTeks = <String>[
   'Keren juga',
   'Jelas',
   'Buram',
+  'Developer VrilzzSert',
+  'Pengembang Pertama',
+  'Ngobrol',
+  'Momen',
+  'Tanya AI',
 ];
