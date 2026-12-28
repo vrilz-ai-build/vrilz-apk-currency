@@ -1,7 +1,8 @@
 import 'dart:io' show Platform;
 import 'dart:ui';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'teks.dart';
+import 'package:flutter/cupertino.dart' hide Text;
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import 'bahasa.dart';
 import 'belum.dart';
@@ -431,7 +432,7 @@ PreferredSizeWidget headerKaca(BuildContext context,
                           foto,
                           const SizedBox(width: 10),
                           Flexible(
-                              child: Text(nama,
+                              child: TeksAsli(nama,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -533,7 +534,7 @@ Widget inputKaca(
                         child: CupertinoTextField(
                             controller: teks,
                             focusNode: fokus,
-                            placeholder: petunjuk,
+                            placeholder: tr(petunjuk),
                             decoration: null,
                             minLines: 1,
                             maxLines: 5,
