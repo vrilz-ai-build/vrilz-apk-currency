@@ -1,7 +1,8 @@
 import 'dart:io';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/return_code.dart';
-import 'package:flutter/material.dart';
+import 'teks.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
 import 'main.dart';
