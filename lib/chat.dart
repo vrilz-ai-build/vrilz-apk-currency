@@ -4,6 +4,7 @@ import 'dart:io' show File, Platform;
 import 'dart:typed_data';
 import 'teks.dart';
 import 'package:flutter/cupertino.dart' hide Text;
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -194,8 +195,6 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   static int tab = 0;
-  // Tab yang pernah dibuka tetap disimpan, jadi pindah tab tidak memuat dari nol.
-  final dibuka = <int>{tab};
   final kunci = List.generate(4, (_) => GlobalKey());
 
   Widget halaman(int i) => switch (i) {
@@ -209,7 +208,6 @@ class _ShellState extends State<Shell> {
     if (i == tab) return;
     setState(() {
       tab = i;
-      dibuka.add(i);
     });
     muatAktif();
     final s = kunci[i].currentState;
@@ -293,6 +291,9 @@ class _ShellState extends State<Shell> {
       if (mounted) setState(() => masukGrup = isi);
     }, onError: (_) {});
     muatAktif();
+    muatDeveloper().then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -307,8 +308,8 @@ class _ShellState extends State<Shell> {
         child: Scaffold(
           extendBody: true,
           body: IndexedStack(index: tab, children: [
-            for (var i = 0; i < 4; i++)
-              dibuka.contains(i) ? halaman(i) : const SizedBox.shrink(),
+            // Semua tab disiapkan dari awal supaya langsung muncul.
+            for (var i = 0; i < 4; i++) halaman(i),
           ]),
           bottomNavigationBar: ValueListenableBuilder(
             valueListenable: sudahBaca,
@@ -336,9 +337,29 @@ class ChatPage extends StatefulWidget {
 
 class _ChatPageState extends State<ChatPage> implements Segar {
   @override
-  void segarkan() {
-    ubahGrup.value++;
-    muat();
+  void segarkan() => _cekPerubahan();
+
+  /// Daftar hanya diganti kalau nomor aktif atau kontak memang berubah.
+  Future<void> _cekPerubahan() async {
+    try {
+      final n = await nomorSaya();
+      final k = await denganCadangan('kontak', () => db.from('kontak').select());
+      final pilihan =
+          (await SharedPreferences.getInstance()).getString('nomor_aktif');
+      final baru = n.contains(pilihan) ? pilihan : n.firstOrNull;
+      final kontakBaru = {
+        for (final r in k) r['number'] as String: r['nama'] as String
+      };
+      if (baru == aktif &&
+          n.join() == nomor.join() &&
+          mapEquals(kontakBaru, kontak)) {
+        return;
+      }
+      await _terapkan(n, k);
+      ubahGrup.value++;
+    } catch (e) {
+      debugPrint('Gagal cek perubahan: $e');
+    }
   }
 
   List<String> nomor = [];
@@ -907,7 +928,7 @@ class StatusPage extends StatefulWidget {
 
 class _StatusPageState extends State<StatusPage> implements Segar {
   @override
-  void segarkan() => muat();
+  void segarkan() {} // status baru sudah masuk sendiri lewat stream
 
   List<Map<String, dynamic>> cerita = [];
   Map<String, String> namaOrang = {};
