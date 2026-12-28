@@ -81,12 +81,22 @@ Future<void> lengkapiBahasa(String kode) async {
       .toList();
   for (var a = 0; a < kurang.length; a += 40) {
     final asal = kurang.sublist(a, a + 40 > kurang.length ? kurang.length : a + 40);
-    final res = await Supabase.instance.client.functions.invoke('obrolan',
-        body: {'action': 'ui', 'lang': daftarBahasa[kode], 'text': jsonEncode(asal)});
-    final teks = res.data['hasil'] as String;
-    final hasil = jsonDecode(
-        teks.substring(teks.indexOf('['), teks.lastIndexOf(']') + 1)) as List;
-    if (hasil.length != asal.length) throw 'tidak lengkap';
+    // Kalau kena batas pemakaian AI, tunggu sebentar lalu coba lagi.
+    late List hasil;
+    for (var coba = 1;; coba++) {
+      try {
+        final res = await Supabase.instance.client.functions.invoke('obrolan',
+            body: {'action': 'ui', 'lang': daftarBahasa[kode], 'text': jsonEncode(asal)});
+        final teks = res.data['hasil'] as String;
+        hasil = jsonDecode(
+            teks.substring(teks.indexOf('['), teks.lastIndexOf(']') + 1)) as List;
+        if (hasil.length != asal.length) throw 'tidak lengkap';
+        break;
+      } catch (e) {
+        if (coba == 4) rethrow;
+        await Future.delayed(Duration(seconds: 15 * coba));
+      }
+    }
     for (var j = 0; j < asal.length; j++) {
       final h = '${hasil[j]}';
       // {0} dan kawan-kawan tidak boleh hilang.
@@ -110,13 +120,15 @@ Future<void> _ganti(BuildContext context, String kode) async {
     await lengkapiBahasa(kode);
     nav.pop();
   } catch (e) {
+    debugPrint('Terjemahan gagal: $e');
     nav.pop();
     if (!context.mounted) return;
     showCupertinoDialog(
         context: context,
         barrierDismissible: true,
         builder: (_) => CupertinoAlertDialog(
-            content: Text('Gagal menerjemahkan, coba lagi. $e')));
+            content: const Text(
+                'Gagal menerjemahkan, coba lagi sebentar lagi.')));
     return;
   }
   _ai = Map<String, String>.from(jsonDecode(p.getString('kata_$kode') ?? '{}'));
