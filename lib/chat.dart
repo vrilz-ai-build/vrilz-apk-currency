@@ -2,8 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show File, Platform;
 import 'dart:typed_data';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'teks.dart';
+import 'package:flutter/cupertino.dart' hide Text;
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
@@ -846,7 +847,7 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                             leading: fotoBulat(fotoNomor[n], 26),
                             title: Row(children: [
                               Flexible(
-                                  child: Text(kontak[n] ?? n,
+                                  child: TeksAsli(kontak[n] ?? n,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
@@ -860,7 +861,7 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                                         padding: EdgeInsets.only(left: 4),
                                         child: centangDev)),
                             ]),
-                            subtitle: Text(terakhir[n] ?? '',
+                            subtitle: TeksAsli(terakhir[n] ?? '',
                                 maxLines: 1, overflow: TextOverflow.ellipsis),
                             trailing:
                                 Row(mainAxisSize: MainAxisSize.min, children: [
@@ -886,7 +887,7 @@ class _ChatPageState extends State<ChatPage> implements Segar {
                         if (saring == 2 && favorit.isEmpty)
                           Padding(
                             padding: const EdgeInsets.all(32),
-                            child: Text(
+                            child: TeksAsli(
                                 tr('Tahan chat atau grup untuk menjadikannya favorit.'),
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(color: Colors.black54)),
@@ -999,7 +1000,7 @@ class _StatusPageState extends State<StatusPage> implements Segar {
               backgroundImage:
                   GambarSimpan('cerita', list.last['foto'] as String)),
         ),
-        title: Text(nama),
+        title: TeksAsli(nama),
         subtitle: milik ? Text(tr('Ketuk untuk lihat')) : null,
         onTap: () => Navigator.push(
             context,
@@ -1146,7 +1147,7 @@ class _LihatCeritaState extends State<LihatCerita>
                   for (final p in r)
                     ListTile(
                       leading: const Icon(CupertinoIcons.person_fill),
-                      title: Text(
+                      title: TeksAsli(
                           widget.namaOrang[p['user_id']] ?? tr('Pengguna')),
                     ),
                 ]),
@@ -1204,7 +1205,7 @@ class _LihatCeritaState extends State<LihatCerita>
           Positioned(
               top: 28,
               left: 16,
-              child: Text(widget.nama,
+              child: TeksAsli(widget.nama,
                   style: const TextStyle(
                       color: Colors.white, fontWeight: FontWeight.w700))),
           Positioned(
@@ -1469,7 +1470,7 @@ class _RoomState extends State<Room> {
           context: context,
           builder: (c) => CupertinoAlertDialog(
                 title: Text(tr('Terjemahan')),
-                content: Text(res.data['hasil'] as String? ?? '-'),
+                content: TeksAsli(res.data['hasil'] as String? ?? '-'),
                 actions: [
                   CupertinoDialogAction(
                       onPressed: () => Navigator.pop(c), child: Text(tr('Tutup')))
@@ -1805,7 +1806,7 @@ class _RoomAiState extends State<RoomAi> {
                                         fit: BoxFit.cover,
                                         gaplessPlayback: true)),
                               if (isi.isNotEmpty)
-                                Text(isi,
+                                TeksAsli(isi,
                                     style: TextStyle(
                                         color: aku ? Colors.white : ink)),
                               jamPesan(p, aku),
@@ -2005,7 +2006,7 @@ class _PengaturanState extends State<Pengaturan> implements Segar {
             Flexible(
                 child: TextButton(
                     onPressed: gantiNama,
-                    child: Text(profil?['nama'] as String? ?? '...',
+                    child: TeksAsli(profil?['nama'] as String? ?? '...',
                         style: const TextStyle(
                             fontWeight: FontWeight.w700, color: ink)))),
             if (nomor.any(nomorDev.contains))
@@ -2021,7 +2022,7 @@ class _PengaturanState extends State<Pengaturan> implements Segar {
               header: Text(tr('AKUN')),
               children: [
                 CupertinoListTile(
-                    title: Text(db.auth.currentUser?.email ?? '')),
+                    title: TeksAsli(db.auth.currentUser?.email ?? '')),
               ]),
           CupertinoListSection.insetGrouped(
               backgroundColor: Colors.transparent,
@@ -2030,7 +2031,7 @@ class _PengaturanState extends State<Pengaturan> implements Segar {
               children: [
                 for (final n in nomor)
                   CupertinoListTile(
-                    title: Text(n),
+                    title: TeksAsli(n),
                     trailing: n == aktif
                         ? const Icon(CupertinoIcons.check_mark, color: red)
                         : null,
