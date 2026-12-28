@@ -2,8 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'teks.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'chat.dart' show db;
@@ -178,7 +179,7 @@ class AntreanChat extends StatelessWidget {
   Widget _isi(Map data) {
     final foto = data['foto'] as String?;
     if (foto == null) {
-      return Text('${data['isi']}',
+      return TeksAsli('${data['isi']}',
           style: const TextStyle(color: Colors.white, fontSize: 15));
     }
     return FutureBuilder<File>(
