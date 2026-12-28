@@ -258,4 +258,9 @@ const semuaTeks = <String>[
   'Ngobrol',
   'Momen',
   'Tanya AI',
+  'Ada gangguan, coba lagi sebentar lagi.',
+  'Login gagal, coba lagi.',
+  'Gagal diproses, coba lagi.',
+  'Gagal menjawab, coba lagi sebentar lagi.',
+  'Gagal menerjemahkan, coba lagi sebentar lagi.',
 ];
