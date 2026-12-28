@@ -140,8 +140,14 @@ class _NavKacaState extends State<NavKaca> {
     final akhir = items.length - 1;
     final posisi = geser;
     final aktif = posisi?.round() ?? widget.tab;
-    return SafeArea(
-      child: Padding(
+    // Buram bertahap yang sama dengan bagian bawah chat pribadi dan grup.
+    // Bar tetap di bawah saat keyboard muncul.
+    return MediaQuery.removeViewInsets(
+      context: context,
+      removeBottom: true,
+      child: Builder(
+        builder: (context) => bawahChat(context, [
+          Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
         child: SizedBox(
           height: 70,
@@ -225,6 +231,8 @@ class _NavKacaState extends State<NavKaca> {
             );
           }),
         ),
+      ),
+        ]),
       ),
     );
   }
