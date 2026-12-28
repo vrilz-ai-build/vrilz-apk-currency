@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'teks.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'pratinjau.dart';
 
 enum Risiko { aman, curiga, bahaya }
