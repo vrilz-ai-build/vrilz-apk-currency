@@ -146,7 +146,8 @@ class Login extends StatelessWidget {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(notifKaca('Login gagal: $e'));
+            .showSnackBar(notifKaca(tr('Login gagal, coba lagi.')));
+        debugPrint('Login gagal: $e');
       }
     }
   }
@@ -510,11 +511,9 @@ class _ScanPageState extends State<ScanPage> {
       final res = await Supabase.instance.client.functions.invoke('jawab',
           body: {'image': 'data:${img.mimeType ?? 'image/jpeg'};base64,$b64'});
       answer = res.data['answer'] as String? ?? 'Tidak ada jawaban.';
-    } on FunctionException catch (e) {
-      final d = e.details;
-      answer = 'Gagal: ${d is Map ? d['error'] ?? d['message'] : d}';
     } catch (e) {
-      answer = 'Gagal: $e';
+      debugPrint('Scan gagal: $e');
+      answer = tr('Gagal menjawab, coba lagi sebentar lagi.');
     } finally {
       if (mounted) setState(() => busy = false);
     }
