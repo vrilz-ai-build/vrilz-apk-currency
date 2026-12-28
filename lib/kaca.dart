@@ -293,7 +293,11 @@ SnackBar notifKaca(String teks) => SnackBar(
 /// Shader buram bertahap untuk bagian atas chat. Di HP yang tidak mendukung
 /// shader, bagian atas cukup memudar dengan gradasi.
 class _BuramAtas extends StatefulWidget {
-  const _BuramAtas();
+  const _BuramAtas({this.tinggi, this.balik = false});
+  /// Tinggi area buram (logis). Kosong = tinggi status bar + 82.
+  final double? tinggi;
+  /// true = paling buram di bawah.
+  final bool balik;
   @override
   State<_BuramAtas> createState() => _BuramAtasState();
 }
@@ -334,7 +338,8 @@ class _BuramAtasState extends State<_BuramAtas> {
     final datar = _datar, tegak = _tegak;
     if (datar == null || tegak == null) return const SizedBox.expand();
     final skala = MediaQuery.devicePixelRatioOf(context);
-    final tinggi = (MediaQuery.paddingOf(context).top + 82) * skala;
+    final tinggi =
+        (widget.tinggi ?? MediaQuery.paddingOf(context).top + 82) * skala;
     // Dua tahap (mendatar lalu tegak) supaya halus tapi tetap ringan.
     Widget tahap(FragmentShader s, double x, double y) {
       // Nomor 0 dan 1 (ukuran) diisi Flutter.
@@ -342,7 +347,8 @@ class _BuramAtasState extends State<_BuramAtas> {
         ..setFloat(2, tinggi)
         ..setFloat(3, 16 * skala)
         ..setFloat(4, x)
-        ..setFloat(5, y);
+        ..setFloat(5, y)
+        ..setFloat(6, widget.balik ? 1 : 0);
       return ClipRect(
           child: BackdropFilter(
               filter: ImageFilter.shader(s),
@@ -461,9 +467,39 @@ PreferredSizeWidget headerKaca(BuildContext context,
 Widget bawahChat(BuildContext context, List<Widget> isi) => Padding(
       padding:
           EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SafeArea(
-          top: false,
-          child: Column(mainAxisSize: MainAxisSize.min, children: isi)),
+      // Buram bertahap di bawah, kebalikan dari header: makin ke bawah
+      // makin buram, plus pudar putih tipis.
+      child: Stack(clipBehavior: Clip.none, children: [
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          top: -26,
+          child: LayoutBuilder(
+            builder: (_, k) => IgnorePointer(
+              child: Stack(fit: StackFit.expand, children: [
+                _BuramAtas(tinggi: k.maxHeight, balik: true),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.bottomCenter,
+                      end: Alignment.topCenter,
+                      colors: [
+                        for (final a in const [110, 90, 65, 38, 16, 0])
+                          Colors.white.withAlpha(a)
+                      ],
+                      stops: const [0, 0.25, 0.48, 0.68, 0.85, 1],
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+        SafeArea(
+            top: false,
+            child: Column(mainAxisSize: MainAxisSize.min, children: isi)),
+      ]),
     );
 
 Widget _bulat(Widget child) => kacaCair(
@@ -483,8 +519,6 @@ Widget inputKaca(
     Padding(
       padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
       child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        _bulat(tambah),
-        const SizedBox(width: 6),
         Expanded(
           child: kacaCair(
             r: 24,
@@ -494,6 +528,7 @@ Widget inputKaca(
               builder: (_, rekam, __) => rekam != null
                   ? _indikatorRekam(rekam)
                   : Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      SizedBox(width: 48, height: 48, child: tambah),
                       Expanded(
                         child: CupertinoTextField(
                             controller: teks,
@@ -502,7 +537,7 @@ Widget inputKaca(
                             decoration: null,
                             minLines: 1,
                             maxLines: 5,
-                            padding: const EdgeInsets.fromLTRB(16, 14, 4, 14)),
+                            padding: const EdgeInsets.fromLTRB(4, 14, 4, 14)),
                       ),
                       SizedBox(
                           width: 44,
