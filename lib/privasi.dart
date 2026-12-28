@@ -1,5 +1,6 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'teks.dart';
+import 'package:flutter/cupertino.dart' hide Text;
+import 'package:flutter/material.dart' hide Text;
 import 'bahasa.dart';
 import 'chat.dart';
 import 'kaca.dart';
@@ -112,8 +113,8 @@ class _PilihKontakState extends State<_PilihKontak> {
                 for (final r in isi)
                   CheckboxListTile(
                     value: dipilih.contains(r['number']),
-                    title: Text(r['nama'] as String),
-                    subtitle: Text(r['number'] as String),
+                    title: TeksAsli(r['nama'] as String),
+                    subtitle: TeksAsli(r['number'] as String),
                     onChanged: (v) => setState(() {
                       final n = r['number'] as String;
                       v == true ? dipilih.add(n) : dipilih.remove(n);
