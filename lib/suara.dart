@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'teks.dart';
+import 'package:flutter/cupertino.dart' hide Text;
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
@@ -445,7 +446,7 @@ class _PemutarSuaraState extends State<PemutarSuara> {
           child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
+                TeksAsli(
                     formatDurasi(_posisi > Duration.zero ? _posisi : _durasi),
                     style: TextStyle(color: redup, fontSize: 11)),
                 if (widget.bawah != null) widget.bawah!,
