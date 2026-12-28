@@ -1,8 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'teks.dart';
+import 'package:flutter/cupertino.dart' hide Text;
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -111,7 +112,7 @@ Future<void> tawariFavorit(
   final ya = await showCupertinoModalPopup<bool>(
       context: context,
       builder: (c) => CupertinoActionSheet(
-            title: Text(nama),
+            title: TeksAsli(nama),
             actions: [
               CupertinoActionSheetAction(
                   onPressed: () => Navigator.pop(c, true),
@@ -416,7 +417,7 @@ class _KartuFileState extends State<KartuFile> {
             : Icon(CupertinoIcons.doc_fill, color: warna),
         const SizedBox(width: 8),
         Flexible(
-            child: Text(nama,
+            child: TeksAsli(nama,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: warna))),
