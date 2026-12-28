@@ -1,5 +1,6 @@
 import 'teks.dart';
 import 'package:flutter/material.dart' hide Text;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'chat.dart' show db;
 import 'main.dart';
 
@@ -7,10 +8,18 @@ import 'main.dart';
 /// lewat ganti nama, dan email developer tidak ikut tersimpan di aplikasi.
 Set<String> nomorDev = {};
 
+Future<void> muatDeveloperTersimpan() async {
+  final p = await SharedPreferences.getInstance();
+  nomorDev = {...?p.getStringList('nomor_dev')};
+}
+
 Future<void> muatDeveloper() async {
   try {
     final r = await db.rpc('nomor_developer') as List;
+    if (r.isEmpty) return;
     nomorDev = {for (final n in r) n as String};
+    final p = await SharedPreferences.getInstance();
+    await p.setStringList('nomor_dev', nomorDev.toList());
   } catch (e) {
     debugPrint('nomor_developer gagal: $e');
   }
