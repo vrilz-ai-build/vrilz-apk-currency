@@ -171,7 +171,9 @@ class Login extends StatelessWidget {
       }
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(notifKaca(tr('Login gagal, coba lagi.')));
+            .showSnackBar(notifKaca(
+                // SEMENTARA untuk mencari penyebab, hapus kalau login sudah beres.
+                '${tr('Login gagal, coba lagi.')} [${e is GoogleSignInException ? 'Google: ${e.code.name} ${e.description ?? ''}' : e is AuthException ? 'Supabase: ${e.message}' : e.runtimeType}]'));
         debugPrint('Login gagal: $e');
       }
     }
