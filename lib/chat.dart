@@ -1062,11 +1062,61 @@ class LihatCerita extends StatefulWidget {
   State<LihatCerita> createState() => _LihatCeritaState();
 }
 
-class _LihatCeritaState extends State<LihatCerita> {
+class _LihatCeritaState extends State<LihatCerita>
+    with SingleTickerProviderStateMixin {
+  // Tiap status tampil 10 detik, lalu pindah sendiri.
+  late final jalan = AnimationController(
+      vsync: this, duration: const Duration(seconds: 10))
+    ..addStatusListener((s) {
+      if (s == AnimationStatus.completed) pindah(1);
+    });
+  int posisi = 0;
+  bool siap = false;
+
   @override
   void initState() {
     super.initState();
-    catat(0);
+    WidgetsBinding.instance.addPostFrameCallback((_) => tampilkan(0));
+  }
+
+  @override
+  void dispose() {
+    jalan.dispose();
+    super.dispose();
+  }
+
+  /// Hitungan 10 detik baru mulai setelah gambarnya selesai dimuat.
+  Future<void> tampilkan(int i) async {
+    if (!mounted) return;
+    jalan.reset();
+    setState(() {
+      posisi = i;
+      siap = false;
+    });
+    catat(i);
+    final foto = widget.list[i]['foto'];
+    if (foto is String) {
+      await precacheImage(GambarSimpan('cerita', foto), context,
+          onError: (_, __) {});
+    }
+    if (!mounted || posisi != i) return;
+    siap = true;
+    jalan.forward();
+  }
+
+  void pindah(int arah) {
+    final i = posisi + arah;
+    if (i >= widget.list.length) {
+      Navigator.pop(context);
+    } else {
+      tampilkan(i < 0 ? 0 : i);
+    }
+  }
+
+  void jeda() => jalan.stop();
+
+  void lanjut() {
+    if (siap && mounted) jalan.forward();
   }
 
   // Catat bahwa status orang lain sudah kita lihat.
@@ -1088,7 +1138,7 @@ class _LihatCeritaState extends State<LihatCerita> {
           .select('user_id')
           .eq('cerita_id', id);
       if (!mounted) return;
-      showModalBottomSheet(
+      await showModalBottomSheet(
           context: context,
           builder: (_) => SafeArea(
                 child: ListView(shrinkWrap: true, children: [
@@ -1106,45 +1156,83 @@ class _LihatCeritaState extends State<LihatCerita> {
     }
   }
 
+  /// Satu garis untuk tiap status, terisi sesuai waktu.
+  Widget garis() => AnimatedBuilder(
+      animation: jalan,
+      builder: (_, __) => Row(children: [
+            for (var i = 0; i < widget.list.length; i++)
+              Expanded(
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: LinearProgressIndicator(
+                          value: i < posisi
+                              ? 1
+                              : i == posisi
+                                  ? jalan.value
+                                  : 0,
+                          minHeight: 3,
+                          borderRadius: BorderRadius.circular(2),
+                          color: Colors.white,
+                          backgroundColor: Colors.white30))),
+          ]));
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: Colors.black,
-        body: SafeArea(
-          child: PageView(onPageChanged: catat, children: [
-            for (final c in widget.list)
-              Stack(fit: StackFit.expand, children: [
-                if (c['foto'] != null)
-                  Image(image: GambarSimpan('cerita', c['foto'] as String),
-                      fit: BoxFit.contain),
-                Positioned(
-                    top: 16,
-                    left: 16,
-                    child: Text(widget.nama,
-                        style: const TextStyle(
-                            color: Colors.white, fontWeight: FontWeight.w700))),
-                Positioned(
-                    top: 14,
-                    right: 10,
-                    child: IconButton(
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.close, color: Colors.white))),
-                if (widget.milik)
-                  Positioned(
-                      bottom: 16,
-                      left: 0,
-                      right: 0,
-                      child: Center(
-                          child: TextButton.icon(
-                              onPressed: () => daftarPelihat(c['id']),
-                              icon: const Icon(CupertinoIcons.eye,
-                                  color: Colors.white),
-                              label: Text(tr('Lihat yang melihat'),
-                                  style:
-                                      const TextStyle(color: Colors.white))))),
-              ]),
-          ]),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final c = widget.list[posisi];
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: Stack(fit: StackFit.expand, children: [
+          // Ketuk kiri: sebelumnya. Ketuk kanan: berikutnya. Tahan: jeda.
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (d) => pindah(
+                d.localPosition.dx < MediaQuery.sizeOf(context).width / 3
+                    ? -1
+                    : 1),
+            onLongPressStart: (_) => jeda(),
+            onLongPressEnd: (_) => lanjut(),
+            onLongPressCancel: lanjut,
+            child: c['foto'] == null
+                ? const SizedBox.expand()
+                : Image(
+                    key: ValueKey(c['foto']),
+                    image: GambarSimpan('cerita', c['foto'] as String),
+                    fit: BoxFit.contain),
+          ),
+          Positioned(top: 8, left: 8, right: 8, child: garis()),
+          Positioned(
+              top: 28,
+              left: 16,
+              child: Text(widget.nama,
+                  style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.w700))),
+          Positioned(
+              top: 16,
+              right: 10,
+              child: IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close, color: Colors.white))),
+          if (widget.milik)
+            Positioned(
+                bottom: 16,
+                left: 0,
+                right: 0,
+                child: Center(
+                    child: TextButton.icon(
+                        onPressed: () async {
+                          jeda();
+                          await daftarPelihat(c['id']);
+                          lanjut();
+                        },
+                        icon: const Icon(CupertinoIcons.eye,
+                            color: Colors.white),
+                        label: Text(tr('Lihat yang melihat'),
+                            style: const TextStyle(color: Colors.white))))),
+        ]),
+      ),
+    );
+  }
 }
 
 /// Tombol kamera di dalam kolom pesan: pilih, unggah, lalu kirim.
