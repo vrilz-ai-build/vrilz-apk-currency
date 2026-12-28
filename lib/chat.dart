@@ -85,17 +85,25 @@ Future<Map<String, dynamic>> _profilServer() async {
 String? urlFoto(String? path, String bucket) =>
     path == null ? null : db.storage.from(bucket).getPublicUrl(path);
 
+/// Kalimat yang aman ditampilkan. Rincian teknis hanya masuk log.
+String pesanRamah(Object e) {
+  // String berarti kalimat buatan aplikasi sendiri.
+  if (e is String) return e;
+  debugPrint('Error: $e');
+  final teks = '$e';
+  if (teks.contains('SocketException') ||
+      teks.contains('Failed host lookup') ||
+      teks.contains('TimeoutException')) {
+    return tr('Tidak ada koneksi internet');
+  }
+  // P0001 = pesan yang sengaja dibuat di server untuk dibaca pengguna.
+  if (e is PostgrestException && e.code == 'P0001') return e.message;
+  return tr('Ada gangguan, coba lagi sebentar lagi.');
+}
+
 void pesanError(BuildContext c, Object e) {
   if (!c.mounted) return;
-  final teks = '$e';
-  final offline = teks.contains('SocketException') ||
-      teks.contains('Failed host lookup') ||
-      teks.contains('TimeoutException');
-  ScaffoldMessenger.of(c).showSnackBar(notifKaca(offline
-      ? tr('Tidak ada koneksi internet')
-      : e is PostgrestException
-          ? e.message
-          : 'Gagal: $e'));
+  ScaffoldMessenger.of(c).showSnackBar(notifKaca(pesanRamah(e)));
 }
 
 /// Jam kirim kecil di bawah pesan, misalnya 19.10.
@@ -1752,10 +1760,7 @@ class _RoomAiState extends State<RoomAi> {
     } catch (e) {
       pesan.insert(0, {
         'aku': false,
-        'teks': '$e'.contains('SocketException') ||
-                '$e'.contains('Failed host lookup')
-            ? tr('Tidak ada koneksi internet')
-            : 'Gagal: $e',
+        'teks': pesanRamah(e),
         'waktu': DateTime.now().toIso8601String()
       });
     }
