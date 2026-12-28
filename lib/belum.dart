@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'teks.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'chat.dart';
 import 'main.dart';
