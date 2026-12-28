@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'bahasa.dart';
 import 'chat.dart';
+import 'developer.dart';
 import 'kaca.dart';
 import 'hd.dart';
 import 'lokal.dart';
@@ -44,11 +45,16 @@ Future<void> main() async {
   await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
   await muatBahasa();
   // lengkapi teks baru untuk bahasa yang sudah dipilih sebelumnya
-  lengkapiBahasa(bahasa.value).catchError((Object e) => debugPrint('Bahasa: $e'));
+  lengkapiBahasa(bahasa.value)
+      .then((_) => gambarUlang())
+      .catchError((Object e) => debugPrint('Bahasa: $e'));
+  // Ganti bahasa: semua digambar ulang, halaman yang terbuka tidak dimuat ulang.
+  bahasa.addListener(() =>
+      WidgetsBinding.instance.addPostFrameCallback((_) => gambarUlang()));
+  await muatDeveloperTersimpan();
   runApp(ValueListenableBuilder(
       valueListenable: bahasa,
       builder: (_, kode, __) => MaterialApp(
-      key: ValueKey(kode),
       builder: (_, child) => Directionality(
           textDirection: kananKeKiri.contains(kode) ? TextDirection.rtl : TextDirection.ltr,
           child: child!),
@@ -72,6 +78,15 @@ Future<void> main() async {
       ),
       home: const AuthGate(),
     )));
+}
+
+void gambarUlang() {
+  void tandai(Element e) {
+    e.markNeedsBuild();
+    e.visitChildren(tandai);
+  }
+
+  WidgetsBinding.instance.rootElement?.visitChildren(tandai);
 }
 
 // belum login -> halaman login, sudah login -> halaman utama
