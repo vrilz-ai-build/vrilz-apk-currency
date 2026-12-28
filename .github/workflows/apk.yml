@@ -36,6 +36,13 @@ jobs:
           mkdir -p ~/.android
           echo "$KUNCI" | base64 -d > ~/.android/debug.keystore
       - run: flutter build apk --release --dart-define=GOOGLE_WEB_CLIENT_ID=${{ secrets.GOOGLE_WEB_CLIENT_ID }} --build-number=${{ github.run_number }} --obfuscate --split-debug-info=build/debug-info --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} --dart-define=SUPABASE_KEY=${{ secrets.SUPABASE_KEY }}
+      - name: Tanda tangani APK dengan kunci tetap, lalu cek
+        run: |
+          alat=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          $alat/apksigner sign --ks ~/.android/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android $apk
+          $alat/apksigner verify --print-certs $apk | tee sertifikat.txt
+          grep -qi 972d694585aa08cf22f94d40e182e015ea351035 sertifikat.txt || { echo "Kunci APK salah: secret ANDROID_KEYSTORE tidak cocok"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: VrilzzSert-apk
