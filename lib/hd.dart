@@ -54,7 +54,8 @@ class _HdPageState extends State<HdPage> {
       await File(out).delete();
       info = 'Selesai! Cek galeri kamu.';
     } catch (e) {
-      info = 'Gagal: $e';
+      debugPrint('HD gagal: $e');
+      info = 'Gagal diproses, coba lagi.';
     } finally {
       if (mounted) setState(() => busy = false);
     }
