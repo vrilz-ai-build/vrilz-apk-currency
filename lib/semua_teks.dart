@@ -263,4 +263,9 @@ const semuaTeks = <String>[
   'Gagal diproses, coba lagi.',
   'Gagal menjawab, coba lagi sebentar lagi.',
   'Gagal menerjemahkan, coba lagi sebentar lagi.',
+  'Akun resmi',
+  'Pembuat aplikasi',
+  'Merancang dan mengembangkan VrilzzSert.',
+  'Terbuka untuk masukan',
+  'Kirim ide atau laporan bug lewat chat.',
 ];
