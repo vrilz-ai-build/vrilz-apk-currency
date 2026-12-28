@@ -28,7 +28,7 @@ Future<String?> pilihKontak(BuildContext context) async {
               future: data,
               builder: (_, snap) {
                 if (snap.hasError) {
-                  return Center(child: Text('Gagal: ${snap.error}'));
+                  return Center(child: Text(pesanRamah(snap.error!)));
                 }
                 final isi = snap.data;
                 if (isi == null) {
