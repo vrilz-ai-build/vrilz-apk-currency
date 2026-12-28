@@ -1,5 +1,6 @@
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'teks.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import 'link_aman.dart';
@@ -196,7 +197,7 @@ class _PratinjauLinkState extends State<PratinjauLink> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             if (info.judul.isNotEmpty)
-                              Text(info.judul,
+                              TeksAsli(info.judul,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -204,13 +205,13 @@ class _PratinjauLinkState extends State<PratinjauLink> {
                                       fontSize: 14,
                                       fontWeight: FontWeight.w700)),
                             if (info.deskripsi.isNotEmpty)
-                              Text(info.deskripsi,
+                              TeksAsli(info.deskripsi,
                                   maxLines: 3,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                       color: Colors.black54, fontSize: 12)),
                             const SizedBox(height: 4),
-                            Text(info.situs,
+                            TeksAsli(info.situs,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
