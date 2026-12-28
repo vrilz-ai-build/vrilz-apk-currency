@@ -28,7 +28,14 @@ jobs:
       - name: Link balik setelah login Google
         run: |
           sed -i 's|</activity>|<meta-data android:name="flutter_deeplinking_enabled" android:value="false"/><intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="scansoal" android:host="login"/></intent-filter></activity>|' android/app/src/main/AndroidManifest.xml
-      - run: flutter build apk --release --obfuscate --split-debug-info=build/debug-info --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} --dart-define=SUPABASE_KEY=${{ secrets.SUPABASE_KEY }}
+      - name: Kunci tanda tangan tetap (supaya APK bisa di-update)
+        env:
+          KUNCI: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          test -n "$KUNCI" || { echo "Secret ANDROID_KEYSTORE belum diisi"; exit 1; }
+          mkdir -p ~/.android
+          echo "$KUNCI" | base64 -d > ~/.android/debug.keystore
+      - run: flutter build apk --release --build-number=${{ github.run_number }} --obfuscate --split-debug-info=build/debug-info --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} --dart-define=SUPABASE_KEY=${{ secrets.SUPABASE_KEY }}
       - uses: actions/upload-artifact@v4
         with:
           name: VrilzzSert-apk
