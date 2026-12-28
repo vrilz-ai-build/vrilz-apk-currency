@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'teks.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'chat.dart' show db;
 import 'main.dart';
 
@@ -108,7 +109,7 @@ void profilAsisten(BuildContext context, {VoidCallback? mulai}) {
                     style: const TextStyle(
                         color: ink, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
-                Text(isi,
+                TeksAsli(isi,
                     style: const TextStyle(
                         color: Colors.black54, fontSize: 13, height: 1.4)),
               ])),
