@@ -1,7 +1,8 @@
 import 'dart:io' show Platform;
 import 'dart:ui';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'teks.dart';
+import 'package:flutter/cupertino.dart' hide Text;
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -112,7 +113,7 @@ Widget denganReaksi(Map<String, dynamic> p, bool aku, Widget gelembung) {
               color: Colors.white,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: const Color(0x22000000))),
-          child: Text(
+          child: TeksAsli(
               jumlah.entries
                   .map((e) => e.value > 1 ? '${e.key} ${e.value}' : e.key)
                   .join(' '),
@@ -357,14 +358,14 @@ Widget kepalaPesan(Map<String, dynamic> p, bool aku, String Function(String) nam
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(nama(p['balas_dari'] as String? ?? ''),
+                  TeksAsli(nama(p['balas_dari'] as String? ?? ''),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           color: warna,
                           fontSize: 12,
                           fontWeight: FontWeight.w700)),
-                  Text(kutipan,
+                  TeksAsli(kutipan,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: warna, fontSize: 13)),
@@ -388,12 +389,12 @@ Widget barBalas(Balasan b, String nama, VoidCallback batal) => Padding(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                    Text(nama,
+                    TeksAsli(nama,
                         style: const TextStyle(
                             color: red,
                             fontWeight: FontWeight.w700,
                             fontSize: 12)),
-                    Text(b.isi,
+                    TeksAsli(b.isi,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: ink)),
@@ -454,7 +455,7 @@ Future<void> teruskan(BuildContext context, Map<String, dynamic> p) async {
                     leading: Icon(t.grup == null
                         ? CupertinoIcons.person_fill
                         : CupertinoIcons.person_3_fill),
-                    title: Text(t.nama),
+                    title: TeksAsli(t.nama),
                     onTap: () => Navigator.pop(c, t),
                   ),
               ]),
