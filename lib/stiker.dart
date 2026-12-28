@@ -194,7 +194,7 @@ class _KisiStikerState extends State<KisiStiker> {
       future: data,
       builder: (context, snap) {
         if (snap.hasError) {
-          return Center(child: Text('Gagal memuat stiker: ${snap.error}'));
+          return Center(child: Text(pesanRamah(snap.error!)));
         }
         final isi = snap.data;
         if (isi == null) {
