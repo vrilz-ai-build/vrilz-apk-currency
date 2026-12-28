@@ -1,5 +1,6 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'teks.dart';
+import 'package:flutter/cupertino.dart' hide Text;
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,7 +37,7 @@ Future<List<String>?> _isian(
                 Padding(
                     padding: const EdgeInsets.only(top: 10),
                     child: CupertinoTextField(
-                        controller: c[i], placeholder: label[i])),
+                        controller: c[i], placeholder: tr(label[i]))),
             ]),
             actions: [
               CupertinoDialogAction(
@@ -120,7 +121,7 @@ Widget isiPesan(Map<String, dynamic> p, bool aku, {Widget? bawah}) {
   if (kontak != null) return KartuKontak(kontak: kontak);
   if (!isi.contains(awalanLink)) {
     final link = cariLink(isi);
-    if (link == null) return Text(isi, style: gaya);
+    if (link == null) return TeksAsli(isi, style: gaya);
     // Link: kartu pratinjau di atas, teksnya di bawah, keduanya bisa diketuk.
     return Column(
         mainAxisSize: MainAxisSize.min,
@@ -134,7 +135,7 @@ Widget isiPesan(Map<String, dynamic> p, bool aku, {Widget? bawah}) {
           Builder(
               builder: (context) => GestureDetector(
                   onTap: () => bukaAman(context, link),
-                  child: Text(isi,
+                  child: TeksAsli(isi,
                       style: gaya.copyWith(
                           decoration: TextDecoration.underline,
                           decorationColor: gaya.color)))),
@@ -143,7 +144,7 @@ Widget isiPesan(Map<String, dynamic> p, bool aku, {Widget? bawah}) {
   final kode = isi.split(awalanLink).last.split(RegExp(r'\s')).first;
   final lain = isi.replaceAll('$awalanLink$kode', '').trim();
   return Column(mainAxisSize: MainAxisSize.min, children: [
-    if (lain.isNotEmpty) Text(lain, style: gaya),
+    if (lain.isNotEmpty) TeksAsli(lain, style: gaya),
     KartuUndangan(key: ValueKey(kode), kode: kode),
   ]);
 }
@@ -205,7 +206,7 @@ class _KartuUndanganState extends State<KartuUndangan> {
               : Column(mainAxisSize: MainAxisSize.min, children: [
                   fotoBulat(g['foto'] as String?, 28),
                   const SizedBox(height: 8),
-                  Text(g['nama'] as String,
+                  TeksAsli(g['nama'] as String,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                           color: ink, fontWeight: FontWeight.w700)),
@@ -456,8 +457,8 @@ class _BarisGrupState extends State<BarisGrup> {
               return ListTile(
                 leading: fotoBulat(g['foto'] as String?, 26),
                 onLongPress: widget.tahan,
-                title: Text(g['nama']),
-                subtitle: Text(g['deskripsi'],
+                title: TeksAsli(g['nama']),
+                subtitle: TeksAsli(g['deskripsi'],
                     maxLines: 1, overflow: TextOverflow.ellipsis),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (n > 0) angkaBelum(n),
@@ -628,7 +629,7 @@ class _RoomGrupState extends State<RoomGrup> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Flexible(
-                          child: Text(nama[uid] ?? tr('Pengguna'),
+                          child: TeksAsli(nama[uid] ?? tr('Pengguna'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -638,7 +639,7 @@ class _RoomGrupState extends State<RoomGrup> {
                       if (nomor[uid] != null)
                         Padding(
                             padding: const EdgeInsets.only(left: 12),
-                            child: Text(nomor[uid]!,
+                            child: TeksAsli(nomor[uid]!,
                                 style: const TextStyle(
                                     color: Colors.black45, fontSize: 11))),
                     ]),
@@ -845,7 +846,7 @@ class _InfoGrupState extends State<InfoGrup> {
     final pilih = await showCupertinoModalPopup<String>(
         context: context,
         builder: (c) => CupertinoActionSheet(
-              title: Text(nama ?? nomor),
+              title: TeksAsli(nama ?? nomor),
               actions: [
                 CupertinoActionSheetAction(
                     onPressed: () => Navigator.pop(c, 'simpan'),
@@ -913,12 +914,12 @@ class _InfoGrupState extends State<InfoGrup> {
         const SizedBox(height: 16),
         Center(child: fotoBulat(widget.fotoGrup, 48)),
         const SizedBox(height: 12),
-        Text(g['nama'],
+        TeksAsli(g['nama'],
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
         Padding(
           padding: const EdgeInsets.all(20),
-          child: Text('${g['deskripsi']}', textAlign: TextAlign.center),
+          child: TeksAsli('${g['deskripsi']}', textAlign: TextAlign.center),
         ),
         ListTile(
           leading: const Icon(CupertinoIcons.link),
@@ -955,7 +956,7 @@ class _InfoGrupState extends State<InfoGrup> {
             ListTile(
               leading: fotoBulat(foto, 20),
               title: Text(judul),
-              subtitle: no == null ? null : Text(no),
+              subtitle: no == null ? null : TeksAsli(no),
               // Diketuk memunculkan pilihan, kecuali diri sendiri.
               // Yang belum disimpan, judulnya adalah nomornya.
               trailing: judul == tr('Kamu')
