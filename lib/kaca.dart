@@ -554,26 +554,65 @@ Widget inputKaca(
         ),
         ValueListenableBuilder<TextEditingValue>(
           valueListenable: teks,
-          builder: (_, nilai, __) => Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                const SizedBox(width: 6),
-                if (nilai.text.trim().isEmpty) ...[
-                  _bulat(kamera),
+          builder: (_, nilai, __) {
+            final kosong = nilai.text.trim().isEmpty;
+            return Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
                   const SizedBox(width: 6),
-                  mikrofon,
-                ] else
-                  IconButton.filled(
-                      onPressed: kirim,
-                      style: IconButton.styleFrom(
-                          backgroundColor: _merah,
-                          foregroundColor: Colors.white,
-                          fixedSize: const Size(48, 48)),
-                      icon: const Icon(CupertinoIcons.paperplane_fill)),
-              ]),
+                  _geserKamera(kosong, _bulat(kamera)),
+                  // Mikrofon dan tombol kirim bertukar dengan efek membesar.
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    switchInCurve: Curves.easeOutBack,
+                    switchOutCurve: Curves.easeIn,
+                    transitionBuilder: (anak, animasi) => ScaleTransition(
+                        scale: animasi,
+                        child: FadeTransition(opacity: animasi, child: anak)),
+                    child: kosong
+                        ? KeyedSubtree(
+                            key: const ValueKey('mikrofon'), child: mikrofon)
+                        : IconButton.filled(
+                            key: const ValueKey('kirim'),
+                            onPressed: kirim,
+                            style: IconButton.styleFrom(
+                                backgroundColor: _merah,
+                                foregroundColor: Colors.white,
+                                fixedSize: const Size(48, 48)),
+                            icon: const Icon(CupertinoIcons.paperplane_fill)),
+                  ),
+                ]);
+          },
         ),
       ]),
+    );
+
+/// Kamera bergeser ke kanan sambil memudar, lalu hilang. Kolom teks ikut
+/// melebar pelan-pelan. Kebalikannya saat teks dikosongkan lagi.
+/// Tombolnya tetap ada di pohon widget, jadi proses unggah foto tidak putus.
+Widget _geserKamera(bool tampil, Widget kamera) => TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: tampil ? 1 : 0),
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeInOutCubic,
+      child: Padding(padding: const EdgeInsets.only(right: 6), child: kamera),
+      builder: (_, t, anak) => ClipRect(
+        // Saat diam tidak dipotong, supaya bayangan kacanya utuh.
+        clipBehavior: t == 1 ? Clip.none : Clip.hardEdge,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          widthFactor: t,
+          heightFactor: 1,
+          child: IgnorePointer(
+            ignoring: !tampil,
+            child: Visibility(
+              visible: t > 0,
+              maintainState: true,
+              child: Opacity(opacity: t, child: anak),
+            ),
+          ),
+        ),
+      ),
     );
 
 /// Ikon stiker: kotak membulat dengan pojok kanan bawah terkelupas.
