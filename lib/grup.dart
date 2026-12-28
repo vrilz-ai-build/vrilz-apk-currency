@@ -275,6 +275,7 @@ class DaftarGrup extends StatefulWidget {
       required this.orang,
       required this.tahan});
   final Set<String> sematan;
+  final List<BarisOrang> orang;
   final String cari;
   final bool hanyaBelum, hanyaFavorit;
   final Set<String> favorit, arsip;
