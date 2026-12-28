@@ -36,7 +36,7 @@ Future<void> muatBahasa() async {
 /// Teks tetap: tabel bawaan dulu, lalu hasil terjemahan AI yang tersimpan.
 String? _cari(String s) {
   final i = _tetap.indexOf(bahasa.value);
-  return (i >= 0 ? _kata[s]?[i] : null) ?? _ai[s];
+  return (i >= 0 ? (_kata[s]?[i]) : null) ?? _ai[s];
 }
 
 String tr(String s) {
