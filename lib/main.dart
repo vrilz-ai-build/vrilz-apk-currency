@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'teks.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:image_picker/image_picker.dart';
 import 'package:quick_actions/quick_actions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,6 +43,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
   await muatBahasa();
+  // lengkapi teks baru untuk bahasa yang sudah dipilih sebelumnya
+  lengkapiBahasa(bahasa.value).catchError((Object e) => debugPrint('Bahasa: $e'));
   runApp(ValueListenableBuilder(
       valueListenable: bahasa,
       builder: (_, kode, __) => MaterialApp(
@@ -267,8 +270,8 @@ class _HomeState extends State<Home> implements Segar {
           UserAccountsDrawerHeader(
             decoration: const BoxDecoration(gradient: redGradient),
             currentAccountPicture: avatar(36),
-            accountName: Text(nama),
-            accountEmail: Text(email),
+            accountName: TeksAsli(nama),
+            accountEmail: TeksAsli(email),
           ),
           for (final f in fitur)
             ListTile(
@@ -705,7 +708,7 @@ class _GameState extends State<Game> {
             controller: input,
             onSubmitted: (_) => cek(),
             decoration: InputDecoration(
-              hintText: 'Jawaban (${bersih(soal[i].$2).length} huruf)',
+              hintText: tr('Jawaban (${bersih(soal[i].$2).length} huruf)'),
               border:
                   OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
             ),
@@ -831,7 +834,7 @@ class _TebakHewanState extends State<TebakHewan> {
           TextField(
             controller: input,
             onSubmitted: (_) => cek(),
-            decoration: const InputDecoration(hintText: 'Ini kepala hewan apa?'),
+            decoration: InputDecoration(hintText: tr('Ini kepala hewan apa?')),
           ),
           const SizedBox(height: 8),
           Text(info, textAlign: TextAlign.center),
